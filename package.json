@@ -28,12 +28,15 @@
     "desktop:package": "node scripts/native.mjs package",
     "security:scan": "npm audit --audit-level=low && uv run pip-audit && node scripts/native.mjs audit",
     "demo:verify": "uv run python -m scripts.run_phase11 --approve-simulation",
+    "demo:fmcg": "uv run python -m scripts.run_phase11 --approve-simulation --profile fmcg-startup --output .local/fmcg-startup-demo.json",
     "web": "npm --workspace apps/web run dev",
     "portal": "uv run python -m cloud.portal",
     "portal:demo": "uv run python -m scripts.web_demo --approve-simulation",
+    "portal:demo:fmcg": "uv run python -m scripts.web_demo --approve-simulation --profile fmcg-startup",
     "mobile": "npm --workspace apps/mobile run start",
     "mobile:export": "npm --workspace apps/mobile run export",
-    "demo:triangle": "uv run python -m scripts.triangle_demo --approve-simulation"
+    "demo:triangle": "uv run python -m scripts.triangle_demo --approve-simulation",
+    "demo:triangle:fmcg": "uv run python -m scripts.triangle_demo --approve-simulation --profile fmcg-startup"
   },
   "type": "module",
   "packageManager": "npm@10.9.8",

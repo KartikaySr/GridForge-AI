@@ -106,3 +106,4 @@ FUTURE = intentionally deferred.
 - [Vercel Services configuration](../06-engineering/VERCEL_DEPLOYMENT.md)
 
 - [Shared live simulation and triangle demo](../06-engineering/TRIANGLE_DEMO.md)
+- [FMCG startup manufacturing simulation profile](../06-engineering/FMCG_STARTUP_SIMULATION.md)

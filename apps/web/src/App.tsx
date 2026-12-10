@@ -1,5 +1,6 @@
 import { FieldReports } from './components/FieldReports';
 import { Evidence } from './components/Evidence';
+import { MentorReviewModal } from './components/MentorReview';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
@@ -8,6 +9,7 @@ import {
   ChevronDown,
   Database,
   LogOut,
+  PlayCircle,
   RefreshCw,
   ShieldCheck,
   Zap,
@@ -46,6 +48,7 @@ export function App() {
   const generation = useRef(0);
   const [reportRevision, setReportRevision] = useState(0);
   const [live, setLive] = useState(false);
+  const [mentorReviewOpen, setMentorReviewOpen] = useState(false);
   const clear = useCallback(() => {
     generation.current++;
     setUser(null);
@@ -193,6 +196,16 @@ export function App() {
           <div className="trust">
             <ShieldCheck /> Read-only access · Facility scoped · Simulation
           </div>
+          <div style={{ marginTop: 24 }}>
+            <button
+              type="button"
+              className="mentorReviewBtn"
+              onClick={() => setMentorReviewOpen(true)}
+            >
+              <PlayCircle size={17} />
+              Mentor Review
+            </button>
+          </div>
         </section>
         <main className="loginCard">
           <p className="eyebrow">WELCOME BACK</p>
@@ -258,6 +271,10 @@ export function App() {
             No public registration. Ask your administrator for facility access.
           </small>
         </main>
+        <MentorReviewModal
+          open={mentorReviewOpen}
+          onClose={() => setMentorReviewOpen(false)}
+        />
       </div>
     );
   return (
@@ -304,6 +321,14 @@ export function App() {
             Portfolio <span className="muted">/ Evidence workspace</span>
           </span>
           <div>
+            <button
+              type="button"
+              className="mentorReviewBtn"
+              onClick={() => setMentorReviewOpen(true)}
+            >
+              <PlayCircle size={16} />
+              Mentor Review
+            </button>
             <span className="pill">SIMULATION</span>
             <span>{user.username}</span>
             <button
@@ -479,6 +504,10 @@ export function App() {
           </footer>
         </main>
       </div>
+      <MentorReviewModal
+        open={mentorReviewOpen}
+        onClose={() => setMentorReviewOpen(false)}
+      />
     </div>
   );
 }

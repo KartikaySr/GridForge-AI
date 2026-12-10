@@ -241,7 +241,7 @@ docs/                  Architecture, decisions, operating guides and phase evide
 - **Understand the system:** [Architecture](docs/02-architecture/SYSTEM_ARCHITECTURE.md), [domain/events](docs/02-architecture/DOMAIN_AND_EVENTS.md) and [architecture decisions](docs/09-decisions).
 - **Inspect boundaries:** [API/event contracts](docs/07-contracts/API_EVENT_CONTRACTS.md), [shared platform contract](docs/08-future-clients/SHARED_PLATFORM_CONTRACT.md) and [security specification](docs/05-security/SECURITY_RBAC_SPEC.md).
 - **Run and recover:** [Development](docs/06-engineering/DEVELOPMENT.md), [configuration](docs/06-engineering/CONFIGURATION_AND_HEALTH.md) and [operations](docs/06-engineering/OPERATIONS_AND_RELEASE.md).
-- **Reproduce the milestone:** [Phase 11 walkthrough](docs/06-engineering/PHASE_11_DEMONSTRATION.md) and [completion evidence](docs/00-master/PHASE_11_COMPLETION_REPORT.md).
+- **Reproduce the milestone:** [Phase 11 walkthrough](docs/06-engineering/PHASE_11_DEMONSTRATION.md), [completion evidence](docs/00-master/PHASE_11_COMPLETION_REPORT.md) and [FMCG startup simulation profile](docs/06-engineering/FMCG_STARTUP_SIMULATION.md).
 - **Plan the next clients:** [Desktop/web/mobile operating model](docs/08-future-clients/CORPORATE_OPERATING_MODEL.md).
 
 Specifications contain future requirements as well as implemented behavior. Use completion reports and executable tests to establish current capability.

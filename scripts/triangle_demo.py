@@ -9,7 +9,6 @@ import sqlite3
 import subprocess
 from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
@@ -24,11 +23,13 @@ from services.dispatch.permissions import SIMULATION_PERMISSIONS, Principal
 from services.portal.contracts import FieldReportWrite, PortalLogin
 from services.portal.reports import receive_report
 from services.portal.service import PortalService
+from services.registry.contracts import Asset
 from services.reporting.contracts import ProductionWrite
 from services.reporting.service import ReportingService
 from services.security.contracts import UserWrite
 from services.security.identity import IdentityService
 from services.sync.service import HttpCloudTransport
+from simulator.profiles import PROFILES
 
 
 def prepare(demo: DemoService, dsn: str, directory: Path) -> None:
@@ -47,18 +48,21 @@ def prepare(demo: DemoService, dsn: str, directory: Path) -> None:
     demo.drain(actor)
     IncidentService(demo.repo).tick()
     reporting = ReportingService(demo.repo)
-    for offset in (130, 70):
+    asset_ids = sorted(
+        r.entity.id for r in demo.repo.registry.records() if isinstance(r.entity, Asset)
+    )
+    for offset, batch in zip((130, 70), demo.profile.production_batches, strict=True):
         start = demo.now - timedelta(seconds=offset)
         report = reporting.create(
             ProductionWrite(
                 request_id=uuid4(),
-                product="Synthetic demonstration batch",
+                product=batch.product,
                 starts_at=start,
                 ends_at=start + timedelta(seconds=60),
-                asset_ids=["SIM-1", "SIM-2", "SIM-3", "SIM-4", "SIM-5"],
-                good_tonnes=Decimal("1"),
-                rejected_tonnes=Decimal("0.01"),
-                note="SIMULATION: declared output for the demonstration batch.",
+                asset_ids=asset_ids,
+                good_tonnes=batch.good_tonnes,
+                rejected_tonnes=batch.rejected_tonnes,
+                note=batch.note,
             ),
             actor,
             datetime.now(UTC),
@@ -66,15 +70,59 @@ def prepare(demo: DemoService, dsn: str, directory: Path) -> None:
         if report.status != "COMPLETE":
             raise RuntimeError("Simulation production report lacks complete telemetry")
     password = secrets.token_urlsafe(24)
-    IdentityService(demo.repo, demo.audit, uuid4()).create(
-        UserWrite(username="prototype", password=password, role="ORG_ADMIN")
-    )
+    identity = IdentityService(demo.repo, demo.audit, uuid4())
+    desktop_accounts: list[dict[str, object]] = []
+    for index, account in enumerate(demo.profile.roles):
+        account_password = password if index == 0 else secrets.token_urlsafe(24)
+        identity.create(
+            UserWrite(username=account.username, password=account_password, role=account.role),
+            actor=None if index == 0 else actor,
+        )
+        desktop_accounts.append(
+            {
+                "username": account.username,
+                "password": account_password,
+                "role": account.role,
+                "title": account.title,
+                "clients": list(account.clients),
+            }
+        )
     portal = PortalService(dsn)
     portal.migrate()
     # Unique cloud username allows repeated demos in a configured hosted database.
-    username = "demo-" + demo.repo.edge_id.hex[:12]
+    prefix = demo.repo.edge_id.hex[:12]
+    username = f"demo-{prefix}"
     login = PortalLogin(username=username, password=password)
     portal.provision(login, demo.repo.org_id, demo.repo.facility_id)
+    portal_accounts: list[dict[str, object]] = [
+        {
+            "username": username,
+            "password": password,
+            "role": demo.profile.roles[0].role,
+            "title": demo.profile.roles[0].title,
+            "clients": [c for c in demo.profile.roles[0].clients if c in {"web", "mobile"}],
+        }
+    ]
+    for account in demo.profile.roles[1:]:
+        cloud_clients = [c for c in account.clients if c in {"web", "mobile"}]
+        if not cloud_clients:
+            continue
+        portal_user = f"{account.username}-{prefix[:6]}"
+        portal_password = secrets.token_urlsafe(24)
+        portal.provision(
+            PortalLogin(username=portal_user, password=portal_password),
+            demo.repo.org_id,
+            demo.repo.facility_id,
+        )
+        portal_accounts.append(
+            {
+                "username": portal_user,
+                "password": portal_password,
+                "role": account.role,
+                "title": account.title,
+                "clients": cloud_clients,
+            }
+        )
     mobile = PortalService(dsn, client="mobile")
     token, user = mobile.login(login)
     receive_report(
@@ -83,7 +131,7 @@ def prepare(demo: DemoService, dsn: str, directory: Path) -> None:
         FieldReportWrite(
             request_id=uuid4(),
             edge_id=demo.repo.edge_id,
-            text="SIMULATED inspection: compressor checked before the peak-demand rehearsal.",
+            text=demo.profile.field_report_text,
         ),
     )
     mobile.logout(token)
@@ -94,9 +142,12 @@ def prepare(demo: DemoService, dsn: str, directory: Path) -> None:
         json.dump(
             {
                 "mode": "SIMULATION",
-                "desktop_username": "prototype",
+                "profile": demo.profile.key,
+                "desktop_username": demo.profile.roles[0].username,
                 "portal_username": username,
                 "password": password,
+                "desktop_accounts": desktop_accounts,
+                "portal_accounts": portal_accounts,
                 "edge_id": str(demo.repo.edge_id),
                 "facility_id": str(demo.repo.facility_id),
             },
@@ -113,6 +164,12 @@ def main() -> None:
         action="store_true",
         help="Use GRIDFORGE_CLOUD_DATABASE_URL for a dedicated synthetic facility",
     )
+    parser.add_argument(
+        "--profile",
+        choices=tuple(sorted(PROFILES)),
+        default="default",
+        help="Named synthetic facility profile to launch.",
+    )
     args = parser.parse_args()
     if not args.approve_simulation:
         parser.error("--approve-simulation is required for seeded simulated dispatch")
@@ -124,7 +181,7 @@ def main() -> None:
         if args.use_configured_cloud
         else local_postgres()
     )
-    demo = DemoService()
+    demo = DemoService(profile=args.profile)
     children: list[subprocess.Popen[bytes]] = []
     try:
         with database as dsn, receiver(demo, dsn):
@@ -132,6 +189,7 @@ def main() -> None:
             assert demo.network and isinstance(demo.network.transport, HttpCloudTransport)
             environment = os.environ | {
                 "GRIDFORGE_DEMO_ID": str(identifier),
+                "GRIDFORGE_SIMULATION_PROFILE": demo.profile.key,
                 "GRIDFORGE_CLOUD_URL": demo.network.transport.url,
                 "GRIDFORGE_EDGE_TOKEN": demo.sync.token or "",
             }

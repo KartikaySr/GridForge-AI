@@ -17,7 +17,7 @@ from services.registry.contracts import (
     RegistryWrite,
     SignalMapping,
 )
-from simulator.factory import ASSETS, BASE_KW
+from simulator.profiles import get_profile
 
 if TYPE_CHECKING:
     from edge.storage.repository import Repository
@@ -41,51 +41,71 @@ class RegistryService:
                 )
             ]
 
-    def bootstrap(self) -> None:
+    def bootstrap(self, profile: str | None = None) -> None:
+        spec = get_profile(profile)
         with self.repo.lock, self.repo.db:
             if self.repo.db.execute("SELECT COUNT(*) FROM registry").fetchone()[0]:
                 return
             org, facility = self.repo.org_id, self.repo.facility_id
             entities: list[RegistryEntity] = [
                 Organization(
-                    id=str(org), org_id=org, facility_id=facility, name="Simulation organization"
+                    id=str(org), org_id=org, facility_id=facility, name=spec.organization_name
                 ),
                 Facility(
-                    id=str(facility), org_id=org, facility_id=facility, name="Synthetic factory"
-                ),
-                ProductionLine(
-                    id="simulation-line",
+                    id=str(facility),
                     org_id=org,
                     facility_id=facility,
-                    name="Synthetic production line",
+                    name=spec.facility_name,
+                    timezone=spec.timezone,
                 ),
+                *[
+                    ProductionLine(
+                        id=line.id,
+                        org_id=org,
+                        facility_id=facility,
+                        name=line.name,
+                    )
+                    for line in spec.lines
+                ],
                 Device(
-                    id="factory-simulator-v1",
+                    id=spec.device_id,
                     org_id=org,
                     facility_id=facility,
-                    name="Factory simulator",
+                    name=spec.device_name,
                 ),
                 Metric(id="active_power", org_id=org, facility_id=facility, name="Active power"),
             ]
-            for i, (label, rated) in enumerate(zip(ASSETS, BASE_KW, strict=True), 1):
+            for index, asset in enumerate(spec.assets, 1):
+                capabilities: list[str] = (
+                    ["telemetry", "simulated_load_adjustment"] if asset.flexible else ["telemetry"]
+                )
                 entities.extend(
                     [
-                        Asset(
-                            id=f"SIM-{i}",
-                            org_id=org,
-                            facility_id=facility,
-                            name=label,
-                            line_id="simulation-line",
-                            rated_kw=rated,
-                            max_load_kw=rated * 2,
+                        Asset.model_validate(
+                            {
+                                "id": asset.id,
+                                "org_id": org,
+                                "facility_id": facility,
+                                "name": asset.name,
+                                "line_id": asset.line_id,
+                                "rated_kw": asset.rated_kw,
+                                "criticality": asset.criticality,
+                                "capabilities": capabilities,
+                                "flexible": asset.flexible,
+                                "max_reduction_kw": asset.max_reduction_kw,
+                                "min_load_kw": asset.min_load_kw,
+                                "max_load_kw": asset.max_load_kw,
+                                "min_run_seconds": asset.min_run_seconds,
+                                "min_off_seconds": asset.min_off_seconds,
+                            }
                         ),
                         SignalMapping(
-                            id=f"power-{i}",
+                            id=asset.mapping_id or f"power-{index}",
                             org_id=org,
                             facility_id=facility,
-                            name=f"{label} power",
-                            asset_id=f"SIM-{i}",
-                            device_id="factory-simulator-v1",
+                            name=f"{asset.name} power",
+                            asset_id=asset.id,
+                            device_id=spec.device_id,
                             signal_id="active-power",
                         ),
                     ]

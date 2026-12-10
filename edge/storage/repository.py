@@ -24,7 +24,9 @@ class CapacityError(ValueError):
 
 
 class Repository:
-    def __init__(self, path: Path | None, capacity: int = 250000) -> None:
+    def __init__(
+        self, path: Path | None, capacity: int = 250000, profile: str | None = None
+    ) -> None:
         self.lock = RLock()
         self.capacity = capacity
         self.read_uri = (
@@ -89,7 +91,7 @@ class Repository:
         self.edge_id = UUID(self.db.execute("SELECT edge_id FROM edge_identity").fetchone()[0])
         self.seed = int(row["seed"])
         self.registry = RegistryService(self)
-        self.registry.bootstrap()
+        self.registry.bootstrap(profile)
         if path is not None:
             path.chmod(0o600)
 

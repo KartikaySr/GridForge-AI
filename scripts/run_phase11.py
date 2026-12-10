@@ -9,6 +9,7 @@ from scripts.demo_cloud import local_postgres, receiver
 from services.demonstration.contracts import DemoStep
 from services.demonstration.service import ACTIONS, DemoService
 from services.dispatch.permissions import SIMULATION_PERMISSIONS, Principal
+from simulator.profiles import PROFILES
 
 
 def main() -> None:
@@ -19,10 +20,16 @@ def main() -> None:
         help="Explicitly authorize simulated approval in this disposable acceptance run.",
     )
     parser.add_argument("--output", type=Path, default=Path(".local/phase11-demo.json"))
+    parser.add_argument(
+        "--profile",
+        choices=tuple(sorted(PROFILES)),
+        default="default",
+        help="Named synthetic facility profile to rehearse.",
+    )
     args = parser.parse_args()
     if not args.approve_simulation:
         parser.error("Explicit --approve-simulation is required; no equipment is controlled.")
-    demo = DemoService()
+    demo = DemoService(profile=args.profile)
     actor = Principal(
         "authorized-simulation-acceptance",
         demo.repo.org_id,

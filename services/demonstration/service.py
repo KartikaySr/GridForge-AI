@@ -2,7 +2,6 @@
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
 from threading import RLock
 from uuid import UUID, uuid4
 
@@ -30,6 +29,7 @@ from services.registry.contracts import Asset, Facility, RegistryWrite
 from services.security.audit import AuditService
 from services.sync.contracts import CloudSyncState, SyncAck, SyncBatch
 from services.sync.service import CloudTransport, SyncFailure, SyncService
+from simulator.profiles import get_profile
 
 ACTIONS: list[Action] = [
     "normal",
@@ -63,8 +63,9 @@ class NetworkGate:
 
 
 class DemoService:
-    def __init__(self) -> None:
-        self.repo = Repository(None)
+    def __init__(self, profile: str | None = None) -> None:
+        self.profile = get_profile(profile)
+        self.repo = Repository(None, profile=self.profile.key)
         self.lock = RLock()
         self.now = datetime.now(UTC).replace(second=0, microsecond=0) - timedelta(minutes=30)
         self.origin = self.now
@@ -108,13 +109,13 @@ class DemoService:
                 for r in self.repo.registry.records()
                 if isinstance(r.entity, Asset)
             )
-            * 1.2
+            * self.profile.demand_threshold_multiplier
         )
         for record in self.repo.registry.records():
             entity = record.entity
             if isinstance(entity, Facility):
                 entity = entity.model_copy(update={"simulation_demand_threshold_kw": threshold})
-            elif isinstance(entity, Asset):
+            elif isinstance(entity, Asset) and self.profile.key == "default":
                 changes = (
                     {"criticality": "CRITICAL"}
                     if entity.id == "SIM-5"
@@ -201,16 +202,24 @@ class DemoService:
                 "create a forecast threshold breach."
             )
         if action == "propose":
+            asset_ids = {
+                r.entity.id for r in self.repo.registry.records() if isinstance(r.entity, Asset)
+            }
+            penalties = {
+                asset.id: asset.penalty for asset in self.profile.assets if asset.id in asset_ids
+            }
             policy = self.optimization.save_policy(
                 PolicyWrite(
                     request_id=uuid4(),
                     policy=PolicyInput(
-                        name="Isolated demonstration policy",
+                        name=self.profile.policy_name,
                         effective_from=self.now - timedelta(minutes=1),
                         effective_until=self.now + timedelta(hours=1),
                         max_duration_seconds=300,
-                        max_total_reduction_kw=2000,
-                        simulation_rate_per_kwh=Decimal("0.15"),
+                        max_total_reduction_kw=self.profile.policy_max_total_reduction_kw,
+                        asset_penalties=penalties,
+                        simulation_rate_per_kwh=self.profile.simulation_rate_per_kwh,
+                        currency=self.profile.currency,
                     ),
                 ),
                 self.now,
@@ -265,15 +274,17 @@ class DemoService:
                 TariffWrite(
                     request_id=uuid4(),
                     tariff=TariffInput(
-                        name="Declared demonstration tariff",
-                        currency="USD",
+                        name=self.profile.tariff_name,
+                        currency=self.profile.currency,
                         effective_from=self.origin,
                         effective_until=end,
                         billing_period_start=self.origin,
                         billing_period_end=end,
                         energy_bands=[
                             EnergyBand(
-                                starts_at=self.origin, ends_at=end, rate_per_kwh=Decimal("0.15")
+                                starts_at=self.origin,
+                                ends_at=end,
+                                rate_per_kwh=self.profile.simulation_rate_per_kwh,
                             )
                         ],
                     ),
@@ -299,18 +310,32 @@ class DemoService:
                 raise Rejected("DEMO_VERIFICATION_INCOMPLETE")
             return (
                 f"Execution and rebound measured without history edits. Verified "
-                f"SIMULATED net value: {self.verification.net_energy_value} USD."
+                f"SIMULATED net value: {self.verification.net_energy_value} "
+                f"{self.profile.currency}."
             )
         if action == "explain":
             if self.run is None or self.command is None or self.verification is None:
                 raise Rejected("DEMO_EVIDENCE_MISSING")
+            for doc in self.profile.knowledge_documents:
+                self.ai.ingest(
+                    DocumentWrite(
+                        request_id=uuid4(),
+                        document_key=doc.document_key,
+                        revision=1,
+                        title=doc.title,
+                        source=doc.source,
+                        text=doc.text,
+                    ),
+                    actor,
+                )
             evidence = (
                 f"Demonstration savings explanation. Forecast {self.run.prediction_id} "
                 f"exceeded {self.run.threshold_kw} kW. Proposal {self.command.proposal_id} "
                 "used only eligible flexible assets. "
                 f"Operator {self.command.approved_by} approved command {self.command.id}. "
                 f"Verification {self.verification.id} measured execution and rebound. "
-                f"Net value {self.verification.net_energy_value} USD is SIMULATION only. "
+                f"Net value {self.verification.net_energy_value} {self.profile.currency} "
+                "is SIMULATION only. "
                 "Critical equipment was excluded; no physical actuation occurred."
             )
             self.ai.ingest(

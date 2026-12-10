@@ -17,17 +17,24 @@ from services.demonstration.service import ACTIONS, DemoService
 from services.dispatch.permissions import SIMULATION_PERMISSIONS, Principal
 from services.portal.contracts import PortalLogin
 from services.portal.service import PortalService
+from simulator.profiles import PROFILES
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--approve-simulation", action="store_true")
+    parser.add_argument(
+        "--profile",
+        choices=tuple(sorted(PROFILES)),
+        default="default",
+        help="Named synthetic facility profile to populate.",
+    )
     args = parser.parse_args()
     if not args.approve_simulation:
         parser.error(
             "--approve-simulation is required for the isolated simulated dispatch rehearsal"
         )
-    demo = DemoService()
+    demo = DemoService(profile=args.profile)
     actor = Principal(
         "web-demo",
         demo.repo.org_id,

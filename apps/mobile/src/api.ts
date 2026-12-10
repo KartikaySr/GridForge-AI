@@ -8,18 +8,34 @@ import type {
   FieldReportWrite,
 } from '@gridforge/api-client';
 
-const configured = process.env.EXPO_PUBLIC_API_ORIGIN ?? '';
+const defaultConfigured = process.env.EXPO_PUBLIC_API_ORIGIN ?? '';
+let activeOverride = '';
+
+export function currentOrigin(): string {
+  return activeOverride || defaultConfigured;
+}
+
+export function setOriginOverride(value: string): string {
+  const normalized = apiOrigin(value.trim());
+  activeOverride = normalized;
+  return normalized;
+}
+
 export function apiOrigin(value: string): string {
   const url = new URL(value);
+  const loopbackHttp =
+    url.protocol === 'http:' && url.hostname === '127.0.0.1';
   if (
-    url.protocol !== 'https:' ||
+    (url.protocol !== 'https:' && !loopbackHttp) ||
     url.username ||
     url.password ||
     url.pathname !== '/' ||
     url.search ||
     url.hash
   )
-    throw new Error('Configure EXPO_PUBLIC_API_ORIGIN as an HTTPS origin.');
+    throw new Error(
+      'Configure EXPO_PUBLIC_API_ORIGIN as an HTTPS origin (or http://127.0.0.1 over USB adb reverse).',
+    );
   return url.origin;
 }
 export class ApiError extends Error {
@@ -33,7 +49,7 @@ export function client(token?: string) {
     const timeout = setTimeout(() => controller.abort(), 10000);
     try {
       const response = await fetch(
-        `${apiOrigin(configured)}/api/v1/mobile${path}`,
+        `${apiOrigin(currentOrigin())}/api/v1/mobile${path}`,
         {
           method: body === undefined ? 'GET' : 'POST',
           credentials: 'omit',
@@ -70,4 +86,4 @@ export function client(token?: string) {
   };
 }
 export const storageOwner = (userId: string) =>
-  `${apiOrigin(configured)}|${userId}`;
+  `${apiOrigin(currentOrigin())}|${userId}`;

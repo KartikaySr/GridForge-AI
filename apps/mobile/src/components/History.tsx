@@ -3,8 +3,10 @@ import { Text } from 'react-native';
 import type { PortalHistory } from '@gridforge/api-client';
 import { client } from '../api';
 import { useSession } from '../session';
-import { Button, Page, styles } from './ui';
+import { useTheme } from '../theme';
+import { Button, Card, Page } from './ui';
 import EventCard from './EventCard';
+
 export default function History({
   stream,
   title,
@@ -13,13 +15,16 @@ export default function History({
   title: string;
 }) {
   const { session, edge, run, busy } = useSession();
+  const { colors, metrics } = useTheme();
   const [history, setHistory] = useState<PortalHistory | null>(null);
-  const [before, setBefore] = useState<number | undefined>(),
-    [revision, setRevision] = useState(0);
+  const [before, setBefore] = useState<number | undefined>();
+  const [revision, setRevision] = useState(0);
+
   useEffect(() => {
     setBefore(undefined);
     setHistory(null);
   }, [edge]);
+
   useEffect(() => {
     let active = true;
     setHistory(null);
@@ -38,25 +43,37 @@ export default function History({
     // run only wraps errors/loading; it is intentionally not a request dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [edge, session, stream, before, revision]);
+
   return (
-    <Page title={title}>
-      <Text style={styles.text}>
-        {stream === 'intelligence'
-          ? 'Received forecast and risk evidence. No background push delivery or incident acknowledgement.'
-          : 'Received asset/configuration history. Values may be stale.'}
-      </Text>
+    <Page
+      title={title}
+      subtitle={
+        stream === 'intelligence'
+          ? 'Received forecast and demand-risk evidence. Read-only view; incident closure and dispatch stay on Desktop.'
+          : 'Received plant asset, machine constraint, and configuration history. Values reflect cloud receipt time.'
+      }
+    >
       <Button
-        title="Refresh newest"
+        title={busy ? 'Loading evidence…' : 'Refresh newest'}
         disabled={busy || !edge}
         onPress={() => {
           setBefore(undefined);
           setRevision((v) => v + 1);
         }}
       />
-      {!edge && <Text style={styles.text}>Select a facility first.</Text>}
-      {busy && <Text style={styles.text}>Loading evidence…</Text>}
+      {!edge && (
+        <Card accent="warn">
+          <Text style={{ color: colors.warn, fontSize: metrics.bodySize }}>
+            Select a facility on the Facilities tab first.
+          </Text>
+        </Card>
+      )}
       {history?.events.length === 0 && (
-        <Text style={styles.text}>No synchronized records yet.</Text>
+        <Card>
+          <Text style={{ color: colors.textMuted, fontSize: metrics.bodySize }}>
+            No synchronized records received yet for this stream.
+          </Text>
+        </Card>
       )}
       {history?.edge_id === edge &&
         history.events.map((event) => (
@@ -64,7 +81,8 @@ export default function History({
         ))}
       {history?.next_before && (
         <Button
-          title="Older records"
+          title="Load older records"
+          variant="secondary"
           disabled={busy}
           onPress={() => setBefore(history.next_before ?? undefined)}
         />

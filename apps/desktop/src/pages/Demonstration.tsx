@@ -200,8 +200,9 @@ export function Demonstration({ desktop }: { desktop: boolean }) {
               {snapshot.verification && (
                 <p>
                   Net simulated energy value:{' '}
-                  {snapshot.verification.net_energy_value ?? 'Incomplete'} USD.
-                  Demand-charge savings are not verified.
+                  {snapshot.verification.net_energy_value ?? 'Incomplete'}{' '}
+                  {snapshot.verification.tariff.currency}. Demand-charge savings
+                  are not verified.
                 </p>
               )}
             </section>

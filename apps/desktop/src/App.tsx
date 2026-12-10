@@ -4,7 +4,15 @@ import { IdentityGate } from './components/IdentityGate';
 import { Demonstration } from './pages/Demonstration';
 import { Security } from './pages/Security';
 import { useEffect, useState } from 'react';
-import { Activity, ChevronRight, Command, Search, Zap } from 'lucide-react';
+import {
+  Activity,
+  ChevronRight,
+  Command,
+  PlayCircle,
+  Search,
+  Zap,
+} from 'lucide-react';
+import { MentorReviewModal } from './components/MentorReview';
 import { StatusBadge } from './components/StatusBadge';
 import { CommandCenter } from './pages/CommandCenter';
 import { SystemHealth } from './pages/SystemHealth';
@@ -73,6 +81,7 @@ export function App() {
   const [search, setSearch] = useState('');
   const [preferences, setPreferences] = useState(readPreferences);
   const [notice, setNotice] = useState<string | null>(null);
+  const [mentorReviewOpen, setMentorReviewOpen] = useState(false);
   useEffect(() => {
     document.documentElement.dataset.theme = preferences.theme;
   }, [preferences.theme]);
@@ -153,6 +162,14 @@ export function App() {
               </strong>
             </div>
             <div className="topStatuses">
+              <button
+                type="button"
+                className="mentorReviewBtn"
+                onClick={() => setMentorReviewOpen(true)}
+              >
+                <PlayCircle size={16} />
+                Mentor Review
+              </button>
               <span className="simulationPill">SIMULATION</span>
               <span>
                 Cloud{' '}
@@ -275,6 +292,10 @@ export function App() {
           </main>
         </div>
       </div>
+      <MentorReviewModal
+        open={mentorReviewOpen}
+        onClose={() => setMentorReviewOpen(false)}
+      />
     </IdentityGate>
   );
 }
