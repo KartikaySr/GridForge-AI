@@ -112,7 +112,7 @@ export function App() {
   const [notice, setNotice] = useState('');
   const [clock, setClock] = useState(Date.now);
   const [reportRevision, setReportRevision] = useState(0);
-  const [live, setLive] = useState(false);
+  const [live, setLive] = useState(true);
   const [mentorReviewOpen, setMentorReviewOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(readTheme);
   const [showPassword, setShowPassword] = useState(false);
@@ -248,7 +248,7 @@ export function App() {
     if (!live || !user) return;
     const timer = setInterval(() => {
       if (!busy && document.visibilityState === 'visible') void refresh();
-    }, 5000);
+    }, 2000);
     return () => clearInterval(timer);
     // Refresh closes over the current selection; restart when it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -622,7 +622,7 @@ export function App() {
                   checked={live}
                   onChange={(event) => setLive(event.target.checked)}
                 />
-                Auto-refresh (5s)
+                Live Sync (2s)
               </label>
               <button
                 className="secondary"

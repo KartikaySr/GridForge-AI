@@ -1,4 +1,5 @@
 import type { PortalHistory } from '@gridforge/api-client';
+import { MachineIcon3D } from './MachineIcon3D';
 
 type Event = PortalHistory['events'][number];
 
@@ -79,16 +80,24 @@ export function Evidence({ event }: { event: Event }) {
     <>
       {isAsset && ratedKw !== null && (
         <div className="evidenceBanner">
-          <div>
-            <div className="evidenceBigVal">{ratedKw.toFixed(0)} kW</div>
-            <small className="muted">
-              {String(data.name ?? data.id ?? 'Asset')} ·{' '}
-              {data.criticality === 'CRITICAL'
-                ? 'Food-safety / CRITICAL lock (0 kW curtailment)'
-                : data.flexible
-                  ? `Eligible flexibility: up to ${flexKw ?? 0} kW`
-                  : 'Fixed load'}
-            </small>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <MachineIcon3D
+              assetId={String(data.id ?? '')}
+              label={String(data.name ?? '')}
+              critical={data.criticality === 'CRITICAL'}
+              size={58}
+            />
+            <div>
+              <div className="evidenceBigVal">{ratedKw.toFixed(0)} kW</div>
+              <small className="muted">
+                {String(data.name ?? data.id ?? 'Asset')} ·{' '}
+                {data.criticality === 'CRITICAL'
+                  ? 'Food-safety / CRITICAL lock (0 kW curtailment)'
+                  : data.flexible
+                    ? `Eligible flexibility: up to ${flexKw ?? 0} kW`
+                    : 'Fixed load'}
+              </small>
+            </div>
           </div>
           <span
             className={`pill ${data.criticality === 'CRITICAL' ? 'bad' : data.flexible ? '' : 'muted'}`}
@@ -101,6 +110,38 @@ export function Evidence({ event }: { event: Event }) {
           </span>
         </div>
       )}
+
+      {!isAsset &&
+        event.stream === 'telemetry' &&
+        typeof data.asset_id === 'string' &&
+        asNum(data.value) !== null && (
+          <div className="evidenceBanner">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <MachineIcon3D
+                assetId={data.asset_id}
+                label={String(data.name ?? '')}
+                critical={
+                  data.asset_id.includes('PAS') || data.asset_id.includes('FIL')
+                }
+                size={52}
+              />
+              <div>
+                <div className="evidenceBigVal">
+                  {asNum(data.value)!.toFixed(1)}{' '}
+                  <span style={{ fontSize: 15, fontWeight: 600 }}>
+                    {String(data.unit ?? 'kW')}
+                  </span>
+                </div>
+                <small className="muted mono">
+                  {data.asset_id} · {String(data.line_id ?? 'factory-line')}
+                </small>
+              </div>
+            </div>
+            <span className={`pill ${data.quality === 'BAD' ? 'bad' : ''}`}>
+              {String(data.quality ?? 'GOOD')}
+            </span>
+          </div>
+        )}
 
       {!isAsset && predictedPeak !== null && thresholdKw !== null && (
         <div

@@ -1,5 +1,6 @@
 import type { HistoryPage } from '@gridforge/api-client';
 import { useState } from 'react';
+import { MachineIcon3D } from '../components/MachineIcon3D';
 import { StatusBadge } from '../components/StatusBadge';
 import {
   hasFreshHealth,
@@ -177,10 +178,27 @@ export function Telemetry({
         <div className="telemetryAssets">
           {data.assets.map((item) => (
             <article key={item.asset_id} className="metric">
-              <span>
-                {item.asset_id} · {item.label}
-              </span>
-              <StatusBadge state={connected ? item.status : 'DISCONNECTED'} />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <MachineIcon3D
+                  assetId={item.asset_id}
+                  label={item.label}
+                  critical={
+                    item.asset_id.includes('PAS') ||
+                    item.asset_id.includes('FIL')
+                  }
+                  size={52}
+                />
+                <div style={{ minWidth: 0 }}>
+                  <span>
+                    {item.asset_id} · {item.label}
+                  </span>
+                  <div style={{ marginTop: 4 }}>
+                    <StatusBadge
+                      state={connected ? item.status : 'DISCONNECTED'}
+                    />
+                  </div>
+                </div>
+              </div>
               <strong>
                 {item.point ? item.point.value.toFixed(1) + ' kW' : '—'}
               </strong>

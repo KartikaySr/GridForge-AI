@@ -93,6 +93,16 @@ function useSessionState() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
+    if (!session) return;
+    const syncTimer = setInterval(() => {
+      if (AppState.currentState === 'active' && pending.current === 0) {
+        void refresh(session).catch(() => undefined);
+      }
+    }, 5000);
+    return () => clearInterval(syncTimer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session]);
+  useEffect(() => {
     function expire() {
       if (session && Date.parse(session.identity.expires_at) <= Date.now())
         void clear()

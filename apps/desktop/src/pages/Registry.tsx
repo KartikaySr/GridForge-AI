@@ -5,6 +5,7 @@ import type {
   RegistrySnapshot,
 } from '@gridforge/api-client';
 import { runtimeBridge } from '../lib/runtime';
+import { MachineIcon3D } from '../components/MachineIcon3D';
 import { StatusBadge } from '../components/StatusBadge';
 
 type Kind = RegistryEntity['kind'];
@@ -283,13 +284,29 @@ export function Registry({
                   key={record.entity.kind + record.entity.id}
                   disabled={saving}
                   onClick={() => choose(record)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 12,
+                    textAlign: 'left',
+                  }}
                 >
-                  <strong>{record.entity.name}</strong>
-                  <span>
-                    {record.entity.kind} · {record.entity.id} · v
-                    {record.revision} ·{' '}
-                    {record.entity.enabled ? 'enabled' : 'disabled'}
-                  </span>
+                  {record.entity.kind === 'asset' && (
+                    <MachineIcon3D
+                      assetId={record.entity.id}
+                      label={record.entity.name}
+                      critical={record.entity.criticality === 'CRITICAL'}
+                      size={44}
+                    />
+                  )}
+                  <div>
+                    <strong>{record.entity.name}</strong>
+                    <span style={{ display: 'block' }}>
+                      {record.entity.kind} · {record.entity.id} · v
+                      {record.revision} ·{' '}
+                      {record.entity.enabled ? 'enabled' : 'disabled'}
+                    </span>
+                  </div>
                 </button>
               ))}
           </div>
