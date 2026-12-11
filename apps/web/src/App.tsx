@@ -1,17 +1,28 @@
 import { FieldReports } from './components/FieldReports';
 import { Evidence } from './components/Evidence';
 import { MentorReviewModal } from './components/MentorReview';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowRight,
+  Brain,
   Building2,
   ChevronDown,
+  ClipboardList,
+  Cpu,
   Database,
+  DollarSign,
+  Eye,
+  EyeOff,
+  Gauge,
   LogOut,
+  Moon,
   PlayCircle,
   RefreshCw,
+  Send,
   ShieldCheck,
+  SlidersHorizontal,
+  Sun,
   Zap,
 } from 'lucide-react';
 import type {
@@ -20,35 +31,106 @@ import type {
   Portfolio,
 } from '@gridforge/api-client';
 import { api, ApiError } from './api';
+
 const streams = [
-  ['telemetry', 'Telemetry'],
-  ['registry', 'Assets & configuration'],
-  ['intelligence', 'Forecasts & risk'],
-  ['optimization', 'Proposals'],
-  ['dispatch', 'Dispatch history'],
-  ['finance', 'Verification & savings'],
-  ['ai', 'Advisory audit'],
-  ['reports', 'Field reports'],
+  {
+    id: 'telemetry',
+    label: 'Telemetry',
+    desc: 'Validated 1 Hz active-power measurements synchronized from plant edge outboxes.',
+    icon: Gauge,
+  },
+  {
+    id: 'registry',
+    label: 'Assets & configuration',
+    desc: 'Production lines, monitored machines, load limits, flexibility headroom, and food-safety locks.',
+    icon: Cpu,
+  },
+  {
+    id: 'intelligence',
+    label: 'Forecasts & risk',
+    desc: 'Rolling-mean demand projections, threshold breaches, and quality-gated UNKNOWN states.',
+    icon: Activity,
+  },
+  {
+    id: 'optimization',
+    label: 'Proposals',
+    desc: 'Constraint evaluations, soft penalty ordering, and bounded curtailment proposals.',
+    icon: SlidersHorizontal,
+  },
+  {
+    id: 'dispatch',
+    label: 'Dispatch history',
+    desc: 'Human-approved simulated command transitions, acknowledgements, and completions.',
+    icon: Send,
+  },
+  {
+    id: 'finance',
+    label: 'Verification & savings',
+    desc: 'Execution & rebound window measurements and Decimal-verified simulated energy value.',
+    icon: DollarSign,
+  },
+  {
+    id: 'ai',
+    label: 'Advisory audit',
+    desc: 'Metadata audit trail of Copilot SOP citations and SELECT-only analytics runs.',
+    icon: Brain,
+  },
+  {
+    id: 'reports',
+    label: 'Field reports',
+    desc: 'Offline-queued floor inspections synchronized from the Android & iOS companion.',
+    icon: ClipboardList,
+  },
 ] as const;
+
+type StreamId = (typeof streams)[number]['id'];
+
 function scalar(value: unknown): string {
   return ['string', 'number', 'boolean'].includes(typeof value)
     ? String(value)
     : '—';
 }
+
+function readTheme(): 'light' | 'dark' {
+  try {
+    return localStorage.getItem('gridforge.web.theme.v1') === 'dark'
+      ? 'dark'
+      : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
 export function App() {
-  const [user, setUser] = useState<PortalIdentity | null>(null),
-    [checking, setChecking] = useState(true);
-  const [portfolio, setPortfolio] = useState<Portfolio | null>(null),
-    [history, setHistory] = useState<PortalHistory | null>(null);
-  const [edge, setEdge] = useState(''),
-    [stream, setStream] = useState('telemetry');
-  const [busy, setBusy] = useState(false),
-    [notice, setNotice] = useState(''),
-    [clock, setClock] = useState(Date.now);
-  const generation = useRef(0);
+  const [user, setUser] = useState<PortalIdentity | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [portfolio, setPortfolio] = useState<Portfolio | null>(null);
+  const [history, setHistory] = useState<PortalHistory | null>(null);
+  const [edge, setEdge] = useState('');
+  const [stream, setStream] = useState<StreamId>('telemetry');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [clock, setClock] = useState(Date.now);
   const [reportRevision, setReportRevision] = useState(0);
   const [live, setLive] = useState(false);
   const [mentorReviewOpen, setMentorReviewOpen] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>(readTheme);
+  const [showPassword, setShowPassword] = useState(false);
+  const [filterText, setFilterText] = useState('');
+  const generation = useRef(0);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('gridforge.web.theme.v1', theme);
+    } catch {
+      // Ignore unavailable storage.
+    }
+  }, [theme]);
+
+  const toggleTheme = () =>
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+
   const clear = useCallback(() => {
     generation.current++;
     setUser(null);
@@ -56,6 +138,7 @@ export function App() {
     setHistory(null);
     setEdge('');
   }, []);
+
   const failure = useCallback(
     (error: unknown) => {
       if (error instanceof ApiError && error.status === 401) {
@@ -75,6 +158,7 @@ export function App() {
     },
     [clear],
   );
+
   useEffect(() => {
     let active = true;
     void api
@@ -92,12 +176,14 @@ export function App() {
       clearInterval(timer);
     };
   }, []);
+
   useEffect(() => {
     if (user && Date.parse(user.expires_at) <= clock) {
       clear();
       setNotice('Your session ended. Sign in again.');
     }
   }, [user, clock, clear]);
+
   useEffect(() => {
     if (!user) return;
     let active = true;
@@ -116,6 +202,7 @@ export function App() {
       active = false;
     };
   }, [user, failure]);
+
   useEffect(() => {
     const key = ++generation.current;
     setHistory(null);
@@ -133,6 +220,7 @@ export function App() {
       active = false;
     };
   }, [user, edge, stream, failure]);
+
   async function refresh(before: number | null = null) {
     const key = ++generation.current;
     setBusy(true);
@@ -155,6 +243,7 @@ export function App() {
       setBusy(false);
     }
   }
+
   useEffect(() => {
     if (!live || !user) return;
     const timer = setInterval(() => {
@@ -164,6 +253,7 @@ export function App() {
     // Refresh closes over the current selection; restart when it changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, user, edge, stream, busy]);
+
   const selected = portfolio?.facilities.find((f) => f.edge_id === edge);
   const receiptAge = selected?.last_received_at
     ? clock - Date.parse(selected.last_received_at)
@@ -174,109 +264,237 @@ export function App() {
       : selected?.last_received_at
         ? 'Stale receipt'
         : 'No received data';
+
+  const activeStreamMeta = streams.find((s) => s.id === stream) ?? streams[0];
+
+  const filteredEvents = useMemo(() => {
+    const events = history?.events ?? [];
+    const query = filterText.trim().toLowerCase();
+    if (!query) return events;
+    return events.filter(
+      (ev) =>
+        ev.event_type.toLowerCase().includes(query) ||
+        JSON.stringify(ev.body).toLowerCase().includes(query),
+    );
+  }, [history, filterText]);
+
   if (!user)
     return (
       <div className="loginShell">
         <section className="loginStory">
-          <div className="brand">
-            <Zap /> GRIDFORGE <b>AI</b>
-          </div>
-          <p className="eyebrow">ENTERPRISE / WEB PROTOTYPE</p>
-          <h1>
-            One view.
-            <br />
-            Every energy
-            <br />
-            <em>decision.</em>
-          </h1>
-          <p>
-            Follow the evidence from factory telemetry to verified simulation
-            outcomes. Built for the people overseeing the whole operation.
-          </p>
-          <div className="trust">
-            <ShieldCheck /> Read-only access · Facility scoped · Simulation
-          </div>
-          <div style={{ marginTop: 24 }}>
+          <div className="loginStoryTop">
+            <div className="brand">
+              <span className="brandMark" aria-hidden="true">
+                <Zap size={18} />
+              </span>
+              <span>
+                GRIDFORGE <b>AI</b>
+              </span>
+            </div>
             <button
               type="button"
-              className="mentorReviewBtn"
-              onClick={() => setMentorReviewOpen(true)}
-            >
-              <PlayCircle size={17} />
-              Mentor Review
-            </button>
-          </div>
-        </section>
-        <main className="loginCard">
-          <p className="eyebrow">WELCOME BACK</p>
-          <h2>Sign in to your workspace</h2>
-          <p>
-            Use your provisioned web account. Desktop credentials are managed
-            separately.
-          </p>
-          {checking ? (
-            <p role="status">Checking session…</p>
-          ) : (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const form = e.currentTarget;
-                const data = new FormData(form);
-                setBusy(true);
-                setNotice('');
-                try {
-                  setUser(
-                    await api.login(
-                      String(data.get('username')),
-                      String(data.get('password')),
-                    ),
-                  );
-                  form.reset();
-                } catch {
-                  setNotice(
-                    'Sign-in unavailable. Check your credentials or try again shortly.',
-                  );
-                } finally {
-                  setBusy(false);
-                }
+              className="secondary"
+              aria-label="Toggle color theme"
+              onClick={toggleTheme}
+              style={{
+                background: 'rgba(255,255,255,0.08)',
+                color: '#eef6fc',
+                borderColor: 'rgba(255,255,255,0.18)',
+                padding: '8px 13px',
               }}
             >
-              <label>
-                Username
-                <input
-                  name="username"
-                  autoComplete="username"
-                  required
-                  maxLength={64}
-                />
-              </label>
-              <label>
-                Password
-                <input
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  minLength={12}
-                  maxLength={128}
-                />
-              </label>
-              <button disabled={busy}>
-                Enter workspace <ArrowRight size={17} />
+              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+              {theme === 'dark' ? 'Light' : 'Dark'}
+            </button>
+          </div>
+
+          <div>
+            <p className="eyebrow">ENTERPRISE ENERGY INTELLIGENCE PORTAL</p>
+            <h1>
+              One view.
+              <br />
+              Every energy
+              <br />
+              <em>decision.</em>
+            </h1>
+            <p className="loginLead">
+              Follow verifiable evidence from 1 Hz factory telemetry through
+              hard-constrained curtailment proposals, human approval, and
+              rebound-verified simulation outcomes — all tenant-isolated with
+              PostgreSQL Row-Level Security.
+            </p>
+
+            <div className="pillarGrid">
+              <div className="pillarCard">
+                <strong>14-Step Safety Chain</strong>
+                <span>
+                  Models advise only; hard constraints &amp; human operators
+                  remain authoritative.
+                </span>
+              </div>
+              <div className="pillarCard">
+                <strong>1.8 MW FMCG Plant</strong>
+                <span>
+                  8 machines across 3 lines with food-safety CRITICAL locks
+                  &amp; 8-role RBAC.
+                </span>
+              </div>
+              <div className="pillarCard">
+                <strong>Three-Client Sync</strong>
+                <span>
+                  Desktop Edge, Read-Only Web Portal, and Android/iOS Offline
+                  Companion.
+                </span>
+              </div>
+            </div>
+
+            <div className="mentorHeroCard">
+              <div>
+                <p className="eyebrow" style={{ marginBottom: 4 }}>
+                  INTERACTIVE ARCHITECTURAL VIDEO · ~3 MIN
+                </p>
+                <h2>Mentor Mode Walkthrough</h2>
+                <p>
+                  Watch all 9 animated architecture chapters with automated
+                  voice narration, live captions, and interactive chapter
+                  scrubbing.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="mentorReviewBtn"
+                onClick={() => setMentorReviewOpen(true)}
+                style={{ padding: '12px 18px' }}
+              >
+                <PlayCircle size={18} />
+                Start Mentor Mode
               </button>
-            </form>
-          )}
-          <p role="status">{notice}</p>
-          <small>
-            No public registration. Ask your administrator for facility access.
-          </small>
-        </main>
+            </div>
+          </div>
+
+          <div className="trust">
+            <ShieldCheck size={17} /> Read-only enterprise access · PostgreSQL
+            RLS · Simulation mode
+          </div>
+        </section>
+
+        <div className="loginCardWrap">
+          <main className="loginCard">
+            <div className="loginCardHeader">
+              <div>
+                <p className="eyebrow">WELCOME BACK</p>
+                <h2>Sign in to your workspace</h2>
+              </div>
+              <span className="pill">SIMULATION</span>
+            </div>
+            <p className="muted" style={{ fontSize: 14 }}>
+              Use your provisioned web portal account. Desktop credentials are
+              managed separately.
+            </p>
+            {checking ? (
+              <p role="status">Checking session…</p>
+            ) : (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const form = e.currentTarget;
+                  const data = new FormData(form);
+                  setBusy(true);
+                  setNotice('');
+                  try {
+                    setUser(
+                      await api.login(
+                        String(data.get('username')),
+                        String(data.get('password')),
+                      ),
+                    );
+                    form.reset();
+                  } catch {
+                    setNotice(
+                      'Sign-in unavailable. Check your credentials or try again shortly.',
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <div className="fieldGroup">
+                  <label htmlFor="portal-username">Username</label>
+                  <input
+                    id="portal-username"
+                    name="username"
+                    type="text"
+                    placeholder="e.g. demo-xxxxxxxxxxxx"
+                    autoComplete="username"
+                    required
+                    maxLength={64}
+                  />
+                </div>
+                <div className="fieldGroup">
+                  <label htmlFor="portal-password">
+                    <span>Password</span>
+                    <button
+                      type="button"
+                      className="textLink"
+                      onClick={() => setShowPassword((v) => !v)}
+                    >
+                      {showPassword ? <EyeOff size={13} /> : <Eye size={13} />}
+                      {showPassword ? 'Hide' : 'Show'}
+                    </button>
+                  </label>
+                  <input
+                    id="portal-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Provisioned password (12+ chars)"
+                    autoComplete="current-password"
+                    required
+                    minLength={12}
+                    maxLength={128}
+                  />
+                </div>
+                <button disabled={busy}>
+                  Enter workspace <ArrowRight size={17} />
+                </button>
+              </form>
+            )}
+            <p role="status" className="notice">
+              {notice}
+            </p>
+            <small className="muted">
+              No public registration. Ask your administrator for facility
+              access.
+            </small>
+
+            <div className="roleHints">
+              <div className="roleHintsTitle">
+                Provisioned FMCG Web Roles (Simulation)
+              </div>
+              <div className="roleChipRow">
+                <span className="roleChip">founder.admin</span>
+                <span className="roleChip">plant.manager</span>
+                <span className="roleChip">energy.lead</span>
+                <span className="roleChip">ops.analyst</span>
+                <span className="roleChip">exec.viewer</span>
+              </div>
+              <small className="muted">
+                Rehearsal credentials are generated per run in{' '}
+                <span className="mono">
+                  .local/triangle-&lt;UUID&gt;/login.json
+                </span>
+                .
+              </small>
+            </div>
+          </main>
+        </div>
+
         <MentorReviewModal
           open={mentorReviewOpen}
           onClose={() => setMentorReviewOpen(false)}
         />
       </div>
     );
+
   return (
     <div className="portal">
       <a className="skip" href="#content">
@@ -284,53 +502,88 @@ export function App() {
       </a>
       <aside>
         <div className="brand">
-          <Zap /> GRIDFORGE <b>AI</b>
+          <span className="brandMark" aria-hidden="true">
+            <Zap size={18} />
+          </span>
+          <span>
+            GRIDFORGE <b>AI</b>
+          </span>
         </div>
-        <p className="eyebrow">ENTERPRISE WORKSPACE</p>
-        <div className="workspaceLabel">
-          <Building2 /> Facility intelligence
-        </div>
+        <p className="eyebrow">ENTERPRISE EVIDENCE</p>
         <nav aria-label="Evidence streams">
-          {streams.map(([id, label]) => (
-            <button
-              key={id}
-              className={stream === id ? 'active' : ''}
-              aria-current={stream === id ? 'page' : undefined}
-              onClick={() => {
-                setStream(id);
-                setNotice('');
-              }}
-            >
-              {label}
-              <ArrowRight size={14} />
-            </button>
-          ))}
+          {streams.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                className={stream === item.id ? 'active' : ''}
+                aria-current={stream === item.id ? 'page' : undefined}
+                onClick={() => {
+                  setStream(item.id);
+                  setFilterText('');
+                  setNotice('');
+                }}
+              >
+                <span className="navBtnLeft">
+                  <Icon size={16} />
+                  {item.label}
+                </span>
+                <ArrowRight size={14} />
+              </button>
+            );
+          })}
         </nav>
+
+        <button
+          type="button"
+          className="mentorReviewBtn"
+          onClick={() => setMentorReviewOpen(true)}
+          style={{ width: '100%', padding: '11px 14px' }}
+        >
+          <PlayCircle size={17} />
+          Mentor Mode Video
+        </button>
+
         <div className="asideFoot">
           <ShieldCheck size={18} />
           <p>
             Simulation environment
             <br />
-            <small>View evidence. Authority stays at the edge.</small>
+            <small>
+              Read-only cloud visibility. Dispatch stays at the edge.
+            </small>
           </p>
         </div>
       </aside>
+
       <div className="mainColumn">
         <header>
-          <span>
-            Portfolio <span className="muted">/ Evidence workspace</span>
+          <span style={{ fontWeight: 600, fontSize: 14 }}>
+            Enterprise Portfolio{' '}
+            <span className="muted">/ {activeStreamMeta.label}</span>
           </span>
-          <div>
+          <div className="headerRight">
             <button
               type="button"
               className="mentorReviewBtn"
               onClick={() => setMentorReviewOpen(true)}
             >
               <PlayCircle size={16} />
-              Mentor Review
+              Mentor Mode
             </button>
-            <span className="pill">SIMULATION</span>
-            <span>{user.username}</span>
+            <button
+              type="button"
+              className="iconButton"
+              aria-label="Toggle color theme"
+              onClick={toggleTheme}
+            >
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+            <span className="pill">
+              <span className="liveDot" />
+              SIMULATION
+            </span>
+            <span className="userBadge">{user.username}</span>
             <button
               className="iconButton"
               aria-label="Sign out"
@@ -350,89 +603,134 @@ export function App() {
               }}
               disabled={busy}
             >
-              <LogOut size={18} />
+              <LogOut size={16} />
             </button>
           </div>
         </header>
+
         <main id="content">
           <div className="pageTitle">
             <div>
               <p className="eyebrow">VISIBILITY WITH TRACEABILITY</p>
-              <h1>{streams.find((s) => s[0] === stream)?.[1]}</h1>
-              <p>Received evidence across your authorized facilities.</p>
+              <h1>{activeStreamMeta.label}</h1>
+              <p>{activeStreamMeta.desc}</p>
             </div>
-            <button
-              className="secondary"
-              disabled={busy}
-              onClick={() => void refresh()}
-            >
-              <RefreshCw size={16} /> Refresh newest
-            </button>
+            <div className="pageTitleActions">
+              <label className="liveToggle">
+                <input
+                  type="checkbox"
+                  checked={live}
+                  onChange={(event) => setLive(event.target.checked)}
+                />
+                Auto-refresh (5s)
+              </label>
+              <button
+                className="secondary"
+                disabled={busy}
+                onClick={() => void refresh()}
+              >
+                <RefreshCw size={15} /> Refresh newest
+              </button>
+            </div>
           </div>
-          <label>
-            <input
-              type="checkbox"
-              checked={live}
-              onChange={(event) => setLive(event.target.checked)}
-            />{' '}
-            Auto-refresh every 5 seconds (newest records)
-          </label>
+
           <div className="summaryGrid">
             <article>
-              <Building2 />
-              <span>AUTHORIZED EDGES</span>
+              <div className="kpiTop">
+                <span>Authorized Edges</span>
+                <Building2 />
+              </div>
               <strong>{portfolio?.facilities.length ?? '—'}</strong>
               <small>Up to {portfolio?.limit ?? 100} per portfolio</small>
             </article>
             <article>
-              <Activity />
-              <span>SELECTED EDGE RECEIPT</span>
+              <div className="kpiTop">
+                <span>Receipt Freshness</span>
+                <Activity />
+              </div>
               <strong>{freshness}</strong>
-              <small>Receipt freshness is not live plant status</small>
+              <small>Cloud receipt age ≠ live plant health</small>
             </article>
             <article>
-              <Database />
-              <span>VISIBLE RECORDS</span>
-              <strong>{history?.events.length ?? '—'}</strong>
+              <div className="kpiTop">
+                <span>Visible Records</span>
+                <Database />
+              </div>
+              <strong>
+                {stream === 'reports' ? 'Mobile' : filteredEvents.length}
+              </strong>
               <small>Bounded page · newest first</small>
             </article>
+            <article>
+              <div className="kpiTop">
+                <span>Access Boundary</span>
+                <ShieldCheck />
+              </div>
+              <strong>READ ONLY</strong>
+              <small>PostgreSQL RLS · No remote OT write</small>
+            </article>
           </div>
+
           <section className="evidence">
             <div className="evidenceHeader">
-              <div>
-                <label htmlFor="facility">Facility / edge</label>
-                <div className="selectWrap">
-                  <select
-                    id="facility"
-                    value={edge}
-                    onChange={(e) => setEdge(e.target.value)}
-                  >
-                    <option value="">Select an authorized facility</option>
-                    {portfolio?.facilities.map((f) => (
-                      <option key={f.edge_id} value={f.edge_id}>
-                        {f.facility_id} · {f.edge_id.slice(0, 8)}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={16} />
+              <div className="evidenceControls">
+                <div className="controlField">
+                  <label htmlFor="facility">Facility / Edge Node</label>
+                  <div className="selectWrap">
+                    <select
+                      id="facility"
+                      value={edge}
+                      onChange={(e) => setEdge(e.target.value)}
+                    >
+                      <option value="">Select an authorized facility</option>
+                      {portfolio?.facilities.map((f) => (
+                        <option key={f.edge_id} value={f.edge_id}>
+                          {f.facility_id} · {f.edge_id.slice(0, 8)}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={16} />
+                  </div>
                 </div>
+                {stream !== 'reports' && (
+                  <div className="controlField">
+                    <label htmlFor="event-filter">Filter stream records</label>
+                    <input
+                      id="event-filter"
+                      type="search"
+                      placeholder="Filter by asset ID, CRITICAL, BREACH, status…"
+                      value={filterText}
+                      onChange={(e) => setFilterText(e.target.value)}
+                    />
+                  </div>
+                )}
               </div>
-              <span className="pill muted">
+              <span
+                className={`pill ${selected?.enabled === false ? 'bad' : 'muted'}`}
+              >
                 {selected?.enabled === false ? 'EDGE DISABLED' : 'READ ONLY'}
               </span>
             </div>
+
             {selected && (
               <div className="scopeLine">
-                Organization {selected.org_id} · Last receipt{' '}
-                {selected.last_received_at ?? 'none'}
+                <strong>Organization</strong>{' '}
+                <span className="mono">{selected.org_id}</span> ·{' '}
+                <strong>Last receipt</strong>{' '}
+                <span className="mono">
+                  {selected.last_received_at ?? 'none'}
+                </span>
                 <br />
-                Portal snapshot {portfolio?.observed_at}. Source timestamps and
-                quality are preserved in each record.
+                Portal snapshot{' '}
+                <span className="mono">{portfolio?.observed_at}</span>. Source
+                timestamps and quality flags are preserved in every record.
               </div>
             )}
+
             <p role="status" className="notice">
               {notice}
             </p>
+
             {portfolio?.facilities.length === 0 && (
               <div className="empty">
                 <Building2 />
@@ -443,6 +741,7 @@ export function App() {
                 </p>
               </div>
             )}
+
             {stream === 'reports' && (
               <FieldReports
                 edge={edge}
@@ -450,27 +749,51 @@ export function App() {
                 onError={failure}
               />
             )}
+
             {stream !== 'reports' && edge && !history && !notice && (
               <p className="empty" role="status">
                 Loading received history…
               </p>
             )}
+
             {history?.events.length === 0 && (
               <div className="empty">
                 <Database />
                 <h2>No synchronized records yet</h2>
                 <p>
-                  Start the desktop and configure its cloud sync to populate
-                  this stream.
+                  Start the desktop simulation (`npm run demo:triangle:fmcg`) to
+                  populate this stream.
                 </p>
               </div>
             )}
-            {history?.events.map((event) => {
+
+            {history &&
+              history.events.length > 0 &&
+              filteredEvents.length === 0 && (
+                <div className="empty">
+                  <p>No records match &ldquo;{filterText}&rdquo;.</p>
+                </div>
+              )}
+
+            {filteredEvents.map((event) => {
+              const raw = JSON.stringify(event.body);
+              const severity =
+                raw.includes('CRITICAL') ||
+                raw.includes('BREACH') ||
+                raw.includes('"BAD"') ||
+                raw.includes('FAILED')
+                  ? 'critical'
+                  : raw.includes('UNKNOWN') || raw.includes('INFEASIBLE')
+                    ? 'warn'
+                    : '';
               return (
-                <article className="eventCard" key={event.event_id}>
+                <article
+                  className={`eventCard ${severity}`}
+                  key={event.event_id}
+                >
                   <div className="eventHeading">
                     <h2>{event.event_type}</h2>
-                    <span className="pill">#{event.sequence}</span>
+                    <span className="pill accent">#{event.sequence}</span>
                   </div>
                   <Evidence event={event} />
                   <p className="timestamps">
@@ -478,12 +801,15 @@ export function App() {
                     {event.received_at}
                   </p>
                   <details>
-                    <summary>Inspect event evidence and identifiers</summary>
+                    <summary>
+                      Inspect raw event evidence &amp; identifiers
+                    </summary>
                     <pre>{JSON.stringify(event.body, null, 2)}</pre>
                   </details>
                 </article>
               );
             })}
+
             {history?.next_before && (
               <button
                 className="secondary"
@@ -493,10 +819,11 @@ export function App() {
                   void refresh(history.next_before);
                 }}
               >
-                Older records
+                Load older records
               </button>
             )}
           </section>
+
           <footer>
             Prototype visibility only. Local production reports and incident
             workflow records are not synchronized. Financial values remain
@@ -504,6 +831,7 @@ export function App() {
           </footer>
         </main>
       </div>
+
       <MentorReviewModal
         open={mentorReviewOpen}
         onClose={() => setMentorReviewOpen(false)}

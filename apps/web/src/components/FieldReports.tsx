@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FieldReportHistory } from '@gridforge/api-client';
 import { api } from '../api';
+
 export function FieldReports({
   edge,
   revision,
@@ -12,6 +13,7 @@ export function FieldReports({
 }) {
   const [failed, setFailed] = useState(false);
   const [data, setData] = useState<FieldReportHistory | null>(null);
+
   useEffect(() => {
     let active = true;
     setData(null);
@@ -32,20 +34,37 @@ export function FieldReports({
       active = false;
     };
   }, [edge, revision, onError]);
+
   if (!edge)
-    return <p>Select a facility to see your synchronized field reports.</p>;
+    return (
+      <div className="empty">
+        <p>Select a facility to see your synchronized field reports.</p>
+      </div>
+    );
+
   return (
-    <div>
-      <p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <p className="muted">
         Your latest 100 field observations across mobile sessions. These are
-        operator notes.
+        operator notes synchronized idempotently via UUID.
       </p>
-      {!data && !failed && <p role="status">Loading reports…</p>}
-      {data?.reports.length === 0 && <p>No synchronized field reports yet.</p>}
+      {!data && !failed && (
+        <p className="empty" role="status">
+          Loading reports…
+        </p>
+      )}
+      {data?.reports.length === 0 && (
+        <div className="empty">
+          <p>No synchronized field reports yet.</p>
+        </div>
+      )}
       {data?.reports.map((report) => (
         <article className="eventCard" key={report.request_id}>
-          <h2>Field observation</h2>
-          <p>{report.text}</p>
+          <div className="eventHeading">
+            <h2>Field observation</h2>
+            <span className="pill">SYNCHRONIZED</span>
+          </div>
+          <p style={{ margin: 0 }}>{report.text}</p>
           <p className="timestamps">
             Received {report.received_at} · Request {report.request_id}
           </p>

@@ -54,12 +54,74 @@
 }
 
 .mrVoiceStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 12px;
-  color: #9bb4cb;
-  padding: 5px 10px;
+  color: #b7d2eb;
+  padding: 6px 12px;
   border-radius: 999px;
   background: #162536;
   border: 1px solid #2b4056;
+}
+
+.mrWave {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.mrWave i {
+  display: block;
+  width: 2.5px;
+  border-radius: 2px;
+  background: #34d399;
+  animation: mrWaveBounce 0.9s ease-in-out infinite;
+}
+
+.mrWave i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.mrWave i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.mrWave i:nth-child(4) {
+  animation-delay: 0.45s;
+}
+
+@keyframes mrWaveBounce {
+  0%,
+  100% {
+    height: 4px;
+  }
+  50% {
+    height: 12px;
+  }
+}
+
+.mrChapterDots {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 6px;
+}
+
+.mrDot {
+  height: 5px !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  background: #22364a !important;
+  border: none !important;
+  min-height: 5px !important;
+}
+
+.mrDot.done {
+  background: #34d399 !important;
+}
+
+.mrDot.active {
+  background: #38bdf8 !important;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
 }
 
 .mrCloseBtn,

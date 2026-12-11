@@ -114,3 +114,29 @@ it('removes old evidence when the facility selection is cleared', async () => {
   expect(host.textContent).not.toContain('VisibleTelemetry');
   await act(async () => root.unmount());
 });
+it('launches the Mentor Mode architectural walkthrough and toggles color theme', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.mocked(api.me).mockRejectedValue(new Error('signed out'));
+  const host = document.createElement('div'),
+    root = createRoot(host);
+  await act(async () => root.render(<App />));
+  const mentorBtn = Array.from(host.querySelectorAll('button')).find((b) =>
+    b.textContent?.includes('Start Mentor Mode'),
+  );
+  expect(mentorBtn).toBeTruthy();
+  await act(async () => mentorBtn!.click());
+  expect(host.textContent).toContain(
+    'MENTOR MODE · ARCHITECTURAL VIDEO WALKTHROUGH',
+  );
+  expect(host.textContent).toContain('Chapter 01: What Is GridForge AI?');
+  const closeBtn = host.querySelector(
+    'button[aria-label="Close Mentor Review"]',
+  ) as HTMLButtonElement;
+  await act(async () => closeBtn.click());
+  const themeBtn = host.querySelector(
+    'button[aria-label="Toggle color theme"]',
+  ) as HTMLButtonElement;
+  await act(async () => themeBtn.click());
+  expect(document.documentElement.dataset.theme).toBe('dark');
+  await act(async () => root.unmount());
+});

@@ -1250,6 +1250,8 @@ export function MentorReviewModal({
   const [elapsedInChapter, setElapsedInChapter] = useState(0);
   const [completed, setCompleted] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selectedVoiceURI, setSelectedVoiceURI] = useState('');
 
   const chapter = MENTOR_CHAPTERS[chapterIndex]!;
   const totalDuration = useMemo(
@@ -1315,6 +1317,14 @@ export function MentorReviewModal({
       'speechSynthesis' in window &&
       typeof SpeechSynthesisUtterance !== 'undefined';
     setSpeechSupported(supported);
+    if (supported && typeof window.speechSynthesis.getVoices === 'function') {
+      const loadVoices = () => {
+        const available = window.speechSynthesis.getVoices();
+        if (available.length) setVoices(available);
+      };
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
     setChapterIndex(0);
     setElapsedInChapter(0);
     setCompleted(false);
@@ -1344,11 +1354,16 @@ export function MentorReviewModal({
     utterance.rate = rate;
     utterance.pitch = 1.0;
     utterance.lang = 'en-US';
-    const voices =
-      typeof window.speechSynthesis.getVoices === 'function'
-        ? window.speechSynthesis.getVoices()
-        : [];
-    const chosen = selectPreferredVoice(voices);
+    const availableVoices =
+      voices.length > 0
+        ? voices
+        : typeof window.speechSynthesis.getVoices === 'function'
+          ? window.speechSynthesis.getVoices()
+          : [];
+    const chosen =
+      (selectedVoiceURI
+        ? availableVoices.find((v) => v.voiceURI === selectedVoiceURI)
+        : null) ?? selectPreferredVoice(availableVoices);
     if (chosen) utterance.voice = chosen;
 
     utterance.onstart = () => {
@@ -1391,6 +1406,8 @@ export function MentorReviewModal({
     chapterIndex,
     completed,
     cancelSpeech,
+    voices,
+    selectedVoiceURI,
   ]);
 
   // Smooth timeline ticker + automatic fallback progression when muted or speech unavailable.
@@ -1463,7 +1480,7 @@ export function MentorReviewModal({
         <header className="mrTopBar">
           <div>
             <span className="mrBadge">
-              MENTOR REVIEW · AUTOMATED WALKTHROUGH
+              MENTOR MODE · ARCHITECTURAL VIDEO WALKTHROUGH
             </span>
             <h2>
               Chapter {chapter.number}: {chapter.title}
@@ -1471,6 +1488,14 @@ export function MentorReviewModal({
           </div>
           <div className="mrTopActions">
             <span className="mrVoiceStatus" role="status">
+              {!muted && speechSupported && playing && (
+                <span className="mrWave" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              )}
               {muted
                 ? 'Voice muted'
                 : speechSupported
@@ -1565,6 +1590,18 @@ export function MentorReviewModal({
         </div>
 
         <footer className="mrControls">
+          <div className="mrChapterDots" aria-label="Chapter timeline markers">
+            {MENTOR_CHAPTERS.map((item, idx) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`mrDot ${idx === chapterIndex ? 'active' : idx < chapterIndex ? 'done' : ''}`}
+                title={`Chapter ${item.number}: ${item.title}`}
+                aria-label={`Jump to Chapter ${item.number}: ${item.title}`}
+                onClick={() => goToChapter(idx, true)}
+              />
+            ))}
+          </div>
           <div
             className="mrTimeline"
             role="progressbar"
@@ -1628,6 +1665,26 @@ export function MentorReviewModal({
             </div>
 
             <div className="mrControlGroup">
+              {voices.length > 0 && (
+                <label className="mrSpeedLabel">
+                  <span>Voice</span>
+                  <select
+                    aria-label="Narrator voice"
+                    value={selectedVoiceURI}
+                    onChange={(e) => setSelectedVoiceURI(e.target.value)}
+                  >
+                    <option value="">Auto (Best English)</option>
+                    {voices
+                      .filter((v) => v.lang.toLowerCase().startsWith('en'))
+                      .slice(0, 10)
+                      .map((v) => (
+                        <option key={v.voiceURI} value={v.voiceURI}>
+                          {v.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
               <label className="mrSpeedLabel">
                 <span>Speed</span>
                 <select
