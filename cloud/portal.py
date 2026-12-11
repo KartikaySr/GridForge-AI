@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 
 from cloud.mobile import mobile_router
 from cloud.repository import CloudRepository
+from services.config.env import load_local_env
 from services.portal.contracts import (
     FieldReportHistory,
     PortalHistory,
@@ -144,6 +145,7 @@ def create_portal_app(
 
 
 def main() -> None:
+    load_local_env()
     origin = os.environ.get("GRIDFORGE_WEB_ORIGIN", "http://127.0.0.1:5174")
     app = create_portal_app(
         os.environ["GRIDFORGE_CLOUD_DATABASE_URL"], origin, secure=not origin.startswith("http://")

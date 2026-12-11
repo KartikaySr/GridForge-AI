@@ -12,6 +12,7 @@ import uvicorn
 
 from cloud.portal import create_portal_app
 from scripts.demo_cloud import local_postgres, receiver
+from services.config.env import demo_credentials, load_local_env
 from services.demonstration.contracts import DemoStep
 from services.demonstration.service import ACTIONS, DemoService
 from services.dispatch.permissions import SIMULATION_PERMISSIONS, Principal
@@ -21,6 +22,7 @@ from simulator.profiles import PROFILES
 
 
 def main() -> None:
+    load_local_env()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--approve-simulation", action="store_true")
     parser.add_argument(
@@ -49,11 +51,14 @@ def main() -> None:
             for action in ACTIONS:
                 demo.step(DemoStep(request_id=uuid4(), action=action), actor)
             app = create_portal_app(dsn, "http://127.0.0.1:5174", secure=False)
-            password = secrets.token_urlsafe(24)
+            configured_user, configured_pass = demo_credentials()
+            portal_username = configured_user or "prototype"
+            password = configured_pass or secrets.token_urlsafe(24)
             PortalService(dsn).provision(
-                PortalLogin(username="prototype", password=password),
+                PortalLogin(username=portal_username, password=password),
                 demo.repo.org_id,
                 demo.repo.facility_id,
+                upsert=bool(configured_user),
             )
             credentials.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             descriptor = os.open(credentials, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -61,7 +66,7 @@ def main() -> None:
             with os.fdopen(descriptor, "w") as target:
                 json.dump(
                     {
-                        "username": "prototype",
+                        "username": portal_username,
                         "password": password,
                         "web_url": "http://127.0.0.1:5174",
                         "mode": "TEMPORARY_SIMULATION",

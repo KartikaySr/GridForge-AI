@@ -81,6 +81,7 @@ it('removes old evidence when the facility selection is cleared', async () => {
         facility_id: 'facility',
         enabled: true,
         last_received_at: null,
+        last_sequence: 0,
         freshness: 'NO_DATA',
       },
     ],

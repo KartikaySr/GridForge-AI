@@ -394,6 +394,11 @@ export interface components {
       /** Last Received At */
       last_received_at: string | null;
       /**
+       * Last Sequence
+       * @default 0
+       */
+      last_sequence: number;
+      /**
        * Freshness
        * @enum {string}
        */

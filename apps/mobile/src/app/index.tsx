@@ -69,15 +69,17 @@ export default function Facilities() {
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         <MetricTile
-          label="Operating Mode"
-          value="SIMULATION"
-          sub="Zero OT write path"
+          label="Cloud Sequence"
+          value={`#${activeSite?.last_sequence ?? 0}`}
+          sub={
+            activeSite ? `Edge #${shortId(activeSite.edge_id)}` : 'Waiting sync'
+          }
           tone="accent"
         />
         <MetricTile
-          label="Dispatch Gate"
-          value="EDGE ONLY"
-          sub="Read + Field notes"
+          label="Operating Mode"
+          value="LIVE DEMO"
+          sub="Simulation · Zero OT write"
           tone="neutral"
         />
       </View>
@@ -168,7 +170,7 @@ export default function Facilities() {
                     fontSize: metrics.smallSize,
                   }}
                 >
-                  Edge node {shortId(f.edge_id)} ·{' '}
+                  Edge #{shortId(f.edge_id)} · Seq #{f.last_sequence ?? 0} ·{' '}
                   {relativeTime(f.last_received_at)}
                 </Text>
               </View>

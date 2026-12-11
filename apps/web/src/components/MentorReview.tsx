@@ -3,6 +3,8 @@ import {
   Captions,
   ChevronLeft,
   ChevronRight,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   RotateCcw,
@@ -1272,6 +1274,7 @@ export function MentorReviewModal({
   );
   const chapterProgress = Math.min(1, elapsedInChapter / chapter.durationSec);
 
+  const [cinema, setCinema] = useState(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const speechActiveRef = useRef(false);
 
@@ -1461,6 +1464,8 @@ export function MentorReviewModal({
         setMuted((m) => !m);
       } else if (event.key.toLowerCase() === 'c') {
         setCaptions((c) => !c);
+      } else if (event.key.toLowerCase() === 'f') {
+        setCinema((v) => !v);
       }
     }
     window.addEventListener('keydown', onKey);
@@ -1476,7 +1481,7 @@ export function MentorReviewModal({
       aria-modal="true"
       aria-label="GridForge AI Mentor Review Architecture Walkthrough"
     >
-      <div className="mrPlayerShell">
+      <div className={`mrPlayerShell ${cinema ? 'cinema' : ''}`}>
         <header className="mrTopBar">
           <div>
             <span className="mrBadge">
@@ -1504,6 +1509,15 @@ export function MentorReviewModal({
                     : 'Voice paused'
                   : 'Caption-only mode'}
             </span>
+            <button
+              type="button"
+              className="mrSecondaryBtn"
+              aria-label={cinema ? 'Exit cinema mode' : 'Enter cinema mode'}
+              onClick={() => setCinema((v) => !v)}
+            >
+              {cinema ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+              {cinema ? 'Standard' : 'Cinema'}
+            </button>
             <button
               type="button"
               className="mrCloseBtn"

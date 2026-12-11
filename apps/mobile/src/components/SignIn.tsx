@@ -15,6 +15,13 @@ import {
 
 const FMCG_ROLES = [
   {
+    username: 'ProjectMemo',
+    role: 'ORG_ADMIN',
+    title: 'Unified Demo Admin',
+    access: 'Desktop · Web · Mobile sync',
+    tone: 'good' as const,
+  },
+  {
     username: 'founder.admin',
     role: 'ORG_ADMIN',
     title: 'Plant Director',
@@ -188,7 +195,7 @@ export default function SignIn() {
             <TextInput
               style={inputStyle('pass')}
               accessibilityLabel="Password"
-              placeholder="Minimum 12 characters (from login.json)"
+              placeholder="Enter your account password"
               placeholderTextColor={colors.textMuted}
               secureTextEntry={!showPassword}
               autoCapitalize="none"
@@ -205,7 +212,7 @@ export default function SignIn() {
           <Button
             title={ready ? 'Sign in to Command Portal' : 'Restoring session…'}
             disabled={
-              !ready || busy || username.length < 3 || password.length < 12
+              !ready || busy || username.length < 3 || password.length < 8
             }
             onPress={() =>
               void run(async () => {

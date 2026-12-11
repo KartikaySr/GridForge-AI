@@ -17,6 +17,7 @@ import uvicorn
 from cloud.portal import create_portal_app
 from scripts.demo_cloud import local_postgres, receiver
 from services.alerting.service import IncidentService
+from services.config.env import demo_credentials, load_local_env
 from services.demonstration.contracts import DemoStep
 from services.demonstration.service import ACTIONS, DemoService
 from services.dispatch.permissions import SIMULATION_PERMISSIONS, Principal
@@ -69,14 +70,33 @@ def prepare(demo: DemoService, dsn: str, directory: Path) -> None:
         )
         if report.status != "COMPLETE":
             raise RuntimeError("Simulation production report lacks complete telemetry")
-    password = secrets.token_urlsafe(24)
+    configured_username, configured_password = demo_credentials()
+    password = configured_password or secrets.token_urlsafe(24)
     identity = IdentityService(demo.repo, demo.audit, uuid4())
     desktop_accounts: list[dict[str, object]] = []
+    primary_desktop_username = configured_username or demo.profile.roles[0].username
+    if configured_username:
+        identity.create(
+            UserWrite(username=configured_username, password=password, role="ORG_ADMIN"),
+            actor=None,
+        )
+        desktop_accounts.append(
+            {
+                "username": configured_username,
+                "password": password,
+                "role": "ORG_ADMIN",
+                "title": "Unified Demo Administrator (Desktop · Web · Mobile)",
+                "clients": ["desktop", "web", "mobile"],
+            }
+        )
     for index, account in enumerate(demo.profile.roles):
-        account_password = password if index == 0 else secrets.token_urlsafe(24)
+        if configured_username and account.username.lower() == configured_username.lower():
+            continue
+        first_unconfigured = not configured_username and index == 0
+        account_password = password if first_unconfigured else secrets.token_urlsafe(24)
         identity.create(
             UserWrite(username=account.username, password=account_password, role=account.role),
-            actor=None if index == 0 else actor,
+            actor=None if first_unconfigured else actor,
         )
         desktop_accounts.append(
             {
@@ -89,18 +109,26 @@ def prepare(demo: DemoService, dsn: str, directory: Path) -> None:
         )
     portal = PortalService(dsn)
     portal.migrate()
-    # Unique cloud username allows repeated demos in a configured hosted database.
+    # Use unified demo credentials when configured in .env.local; else unique per-run prefix.
     prefix = demo.repo.edge_id.hex[:12]
-    username = f"demo-{prefix}"
+    username = configured_username or f"demo-{prefix}"
     login = PortalLogin(username=username, password=password)
-    portal.provision(login, demo.repo.org_id, demo.repo.facility_id)
+    portal.provision(
+        login, demo.repo.org_id, demo.repo.facility_id, upsert=bool(configured_username)
+    )
     portal_accounts: list[dict[str, object]] = [
         {
             "username": username,
             "password": password,
-            "role": demo.profile.roles[0].role,
-            "title": demo.profile.roles[0].title,
-            "clients": [c for c in demo.profile.roles[0].clients if c in {"web", "mobile"}],
+            "role": "ORG_ADMIN" if configured_username else demo.profile.roles[0].role,
+            "title": (
+                "Unified Demo Administrator (Desktop · Web · Mobile)"
+                if configured_username
+                else demo.profile.roles[0].title
+            ),
+            "clients": ["web", "mobile"]
+            if configured_username
+            else [c for c in demo.profile.roles[0].clients if c in {"web", "mobile"}],
         }
     ]
     for account in demo.profile.roles[1:]:
@@ -143,7 +171,7 @@ def prepare(demo: DemoService, dsn: str, directory: Path) -> None:
             {
                 "mode": "SIMULATION",
                 "profile": demo.profile.key,
-                "desktop_username": demo.profile.roles[0].username,
+                "desktop_username": primary_desktop_username,
                 "portal_username": username,
                 "password": password,
                 "desktop_accounts": desktop_accounts,
@@ -157,6 +185,7 @@ def prepare(demo: DemoService, dsn: str, directory: Path) -> None:
 
 
 def main() -> None:
+    load_local_env()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--approve-simulation", action="store_true")
     parser.add_argument(

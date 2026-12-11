@@ -34,18 +34,44 @@ class PortalService:
             for name in ("0006_portal.sql", "0007_mobile.sql"):
                 conn.execute((Path(__file__).parents[2] / "database/migrations" / name).read_text())
 
-    def provision(self, login: PortalLogin, org_id: UUID, facility_id: UUID) -> UUID:
+    def provision(
+        self, login: PortalLogin, org_id: UUID, facility_id: UUID, *, upsert: bool = False
+    ) -> UUID:
         """Local administrative provisioning; no browser-accessible registration endpoint."""
         identifier, salt = uuid4(), secrets.token_hex(16)
         hashed = password_hash(login.password, salt)
         with psycopg.connect(self.dsn) as conn:
-            conn.execute(
-                "INSERT INTO portal_users(id,username,salt,password_hash) VALUES(%s,%s,%s,%s)",
-                (identifier, login.username, salt, hashed),
-            )
-            conn.execute(
-                "INSERT INTO portal_memberships VALUES(%s,%s,%s)", (identifier, org_id, facility_id)
-            )
+            if upsert:
+                existing = conn.execute(
+                    "SELECT id FROM portal_users WHERE lower(username)=lower(%s)",
+                    (login.username,),
+                ).fetchone()
+                if existing:
+                    identifier = existing[0]
+                    conn.execute(
+                        "UPDATE portal_users SET username=%s,salt=%s,password_hash=%s,enabled=true "
+                        "WHERE id=%s",
+                        (login.username, salt, hashed, identifier),
+                    )
+                else:
+                    conn.execute(
+                        "INSERT INTO portal_users(id,username,salt,password_hash) "
+                        "VALUES(%s,%s,%s,%s)",
+                        (identifier, login.username, salt, hashed),
+                    )
+                conn.execute(
+                    "INSERT INTO portal_memberships VALUES(%s,%s,%s) ON CONFLICT DO NOTHING",
+                    (identifier, org_id, facility_id),
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO portal_users(id,username,salt,password_hash) VALUES(%s,%s,%s,%s)",
+                    (identifier, login.username, salt, hashed),
+                )
+                conn.execute(
+                    "INSERT INTO portal_memberships VALUES(%s,%s,%s)",
+                    (identifier, org_id, facility_id),
+                )
         return identifier
 
     def login(self, login: PortalLogin) -> tuple[str, PortalIdentity]:
@@ -64,7 +90,8 @@ class PortalService:
                 (start, attempts + 1),
             )
             row = conn.execute(
-                "SELECT id,username,salt,password_hash,enabled FROM portal_users WHERE username=%s",
+                "SELECT id,username,salt,password_hash,enabled FROM portal_users "
+                "WHERE lower(username)=lower(%s)",
                 (login.username,),
             ).fetchone()
         salt = row[2] if row else "0" * 32
@@ -116,7 +143,8 @@ class PortalService:
         with psycopg.connect(self.dsn) as conn:
             self.restrict(conn, user)
             rows = conn.execute(
-                "SELECT e.edge_id,e.org_id,e.facility_id,e.enabled,max(v.received_at) "
+                "SELECT e.edge_id,e.org_id,e.facility_id,e.enabled,max(v.received_at),"
+                "coalesce(max(v.sequence),0) "
                 "FROM sync_edges e LEFT JOIN sync_events v ON v.edge_id=e.edge_id "
                 "GROUP BY e.edge_id ORDER BY e.edge_id LIMIT 100"
             ).fetchall()
@@ -130,6 +158,7 @@ class PortalService:
                     facility_id=r[2],
                     enabled=r[3],
                     last_received_at=r[4],
+                    last_sequence=int(r[5] or 0),
                     freshness="NO_DATA"
                     if r[4] is None
                     else "RECENT_RECEIPT"

@@ -10,7 +10,7 @@ from services.sync.contracts import Stream
 
 class PortalLogin(Contract):
     username: str = Field(pattern=r"^[a-zA-Z0-9_.-]{3,64}$")
-    password: str = Field(min_length=12, max_length=128)
+    password: str = Field(min_length=8, max_length=128)
 
 
 class PortalIdentity(Contract):
@@ -26,6 +26,7 @@ class PortalFacility(Contract):
     facility_id: UUID
     enabled: bool
     last_received_at: datetime | None
+    last_sequence: int = 0
     freshness: Literal["RECENT_RECEIPT", "STALE", "NO_DATA"]
 
 

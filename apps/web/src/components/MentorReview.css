@@ -393,3 +393,17 @@
     grid-template-columns: 1fr;
   }
 }
+
+.mrPlayerShell.cinema {
+  width: 98vw;
+  max-width: 1480px;
+  max-height: 96vh;
+}
+
+.mrPlayerShell.cinema .mrBody {
+  grid-template-columns: 1fr;
+}
+
+.mrPlayerShell.cinema .mrChapterRail {
+  display: none;
+}

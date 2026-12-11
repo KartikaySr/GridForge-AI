@@ -9,7 +9,7 @@ from services.security.policy import Role
 
 class Login(Contract):
     username: str = Field(pattern=r"^[a-zA-Z0-9_.-]{3,50}$")
-    password: str = Field(min_length=12, max_length=128, repr=False)
+    password: str = Field(min_length=8, max_length=128, repr=False)
 
 
 class UserWrite(Login):

@@ -23,8 +23,7 @@ export function setOriginOverride(value: string): string {
 
 export function apiOrigin(value: string): string {
   const url = new URL(value);
-  const loopbackHttp =
-    url.protocol === 'http:' && url.hostname === '127.0.0.1';
+  const loopbackHttp = url.protocol === 'http:' && url.hostname === '127.0.0.1';
   if (
     (url.protocol !== 'https:' && !loopbackHttp) ||
     url.username ||

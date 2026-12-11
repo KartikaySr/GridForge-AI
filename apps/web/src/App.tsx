@@ -385,7 +385,10 @@ export function App() {
                 <p className="eyebrow">WELCOME BACK</p>
                 <h2>Sign in to your workspace</h2>
               </div>
-              <span className="pill">SIMULATION</span>
+              <span className="pill liveDemoPill">
+                <span className="liveDot" />
+                LIVE DEMO
+              </span>
             </div>
             <p className="muted" style={{ fontSize: 14 }}>
               Use your provisioned web portal account. Desktop credentials are
@@ -404,7 +407,7 @@ export function App() {
                   try {
                     setUser(
                       await api.login(
-                        String(data.get('username')),
+                        String(data.get('username')).trim(),
                         String(data.get('password')),
                       ),
                     );
@@ -424,7 +427,7 @@ export function App() {
                     id="portal-username"
                     name="username"
                     type="text"
-                    placeholder="e.g. demo-xxxxxxxxxxxx"
+                    placeholder="e.g. ProjectMemo"
                     autoComplete="username"
                     required
                     maxLength={64}
@@ -446,10 +449,10 @@ export function App() {
                     id="portal-password"
                     name="password"
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="Provisioned password (12+ chars)"
+                    placeholder="Enter your account password"
                     autoComplete="current-password"
                     required
-                    minLength={12}
+                    minLength={8}
                     maxLength={128}
                   />
                 </div>
@@ -466,11 +469,12 @@ export function App() {
               access.
             </small>
 
-            <div className="roleHints">
-              <div className="roleHintsTitle">
-                Provisioned FMCG Web Roles (Simulation)
-              </div>
-              <div className="roleChipRow">
+            <details className="roleHints">
+              <summary className="roleHintsTitle">
+                Demo workspace roles &amp; local credentials
+              </summary>
+              <div className="roleChipRow" style={{ marginTop: 8 }}>
+                <span className="roleChip">ProjectMemo</span>
                 <span className="roleChip">founder.admin</span>
                 <span className="roleChip">plant.manager</span>
                 <span className="roleChip">energy.lead</span>
@@ -478,13 +482,11 @@ export function App() {
                 <span className="roleChip">exec.viewer</span>
               </div>
               <small className="muted">
-                Rehearsal credentials are generated per run in{' '}
-                <span className="mono">
-                  .local/triangle-&lt;UUID&gt;/login.json
-                </span>
-                .
+                Unified credentials are loaded from your local{' '}
+                <span className="mono">.env.local</span> or session{' '}
+                <span className="mono">login.json</span>.
               </small>
-            </div>
+            </details>
           </main>
         </div>
 
@@ -579,9 +581,9 @@ export function App() {
             >
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             </button>
-            <span className="pill">
+            <span className="pill liveDemoPill">
               <span className="liveDot" />
-              SIMULATION
+              LIVE DEMO
             </span>
             <span className="userBadge">{user.username}</span>
             <button
@@ -711,6 +713,44 @@ export function App() {
                 {selected?.enabled === false ? 'EDGE DISABLED' : 'READ ONLY'}
               </span>
             </div>
+
+            {selected && (
+              <div
+                className="syncProofBar"
+                aria-label="Cross-platform sync proof"
+              >
+                <div className="syncProofItem">
+                  <span className="syncProofLabel">SYNCED FACILITY</span>
+                  <strong className="mono">
+                    #{selected.facility_id.slice(0, 8).toUpperCase()}
+                  </strong>
+                </div>
+                <div className="syncProofItem">
+                  <span className="syncProofLabel">EDGE NODE</span>
+                  <strong className="mono">
+                    #{selected.edge_id.slice(0, 8).toUpperCase()}
+                  </strong>
+                </div>
+                <div className="syncProofItem">
+                  <span className="syncProofLabel">CLOUD SEQUENCE</span>
+                  <strong className="mono syncSeqValue">
+                    Seq #{selected.last_sequence ?? 0}
+                  </strong>
+                </div>
+                <div className="syncProofItem">
+                  <span className="syncProofLabel">LAST RECEIPT</span>
+                  <strong className="mono">
+                    {selected.last_received_at
+                      ? new Date(selected.last_received_at).toLocaleTimeString()
+                      : 'Waiting…'}
+                  </strong>
+                </div>
+                <span className="syncProofBadge">
+                  <span className="liveDot" />
+                  {live ? '3-PLATFORM SYNC ACTIVE' : 'MANUAL SNAPSHOT'}
+                </span>
+              </div>
+            )}
 
             {selected && (
               <div className="scopeLine">

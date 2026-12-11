@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from edge.runtime.app import create_app
 from edge.runtime.ownership import database_owner
+from services.config.env import load_local_env
 
 
 class Bootstrap(BaseModel):
@@ -24,6 +25,7 @@ class Bootstrap(BaseModel):
 
 
 def main() -> int:
+    load_local_env()
     try:
         bootstrap = Bootstrap.model_validate_json(sys.stdin.buffer.readline(4097))
     except Exception:

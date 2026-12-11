@@ -37,7 +37,7 @@ it('keeps domain content hidden before sign-in and exposes labeled setup fields'
     container
       .querySelector('input[type="password"]')
       ?.getAttribute('minlength'),
-  ).toBe('12');
+  ).toBe('8');
   const report = await axe.run(container, {
     runOnly: {
       type: 'rule',
@@ -80,5 +80,5 @@ it('unmounts private content on successful sign-out', async () => {
   expect(container.textContent).toContain('Private telemetry');
   await act(async () => container.querySelector('button')?.click());
   expect(container.textContent).not.toContain('Private telemetry');
-  expect(container.textContent).toContain('Sign in to this facility');
+  expect(container.textContent).toContain('Sign in to facility runtime');
 });

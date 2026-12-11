@@ -21,11 +21,13 @@ from services.ai.postgres import PgVectorKnowledge, execute_postgres
 from services.ai.providers import (
     EMBEDDING_MODEL,
     AdvisoryProvider,
+    GroqAdvisoryProvider,
     LocalEvidenceProvider,
     UnavailableProvider,
     embed,
 )
 from services.ai.sql import VIEWS, SQLRejected, compile_query, execute_local
+from services.config.env import groq_api_keys, groq_model
 from services.dispatch.permissions import PermissionDenied, Principal
 from services.sync.codec import digest
 
@@ -41,14 +43,22 @@ VIEW_PERMISSIONS = {
 }
 
 
+def _default_provider() -> AdvisoryProvider:
+    mode = os.environ.get("GRIDFORGE_AI_PROVIDER", "local").strip().lower()
+    if mode == "local":
+        return LocalEvidenceProvider()
+    if mode == "groq":
+        keys = groq_api_keys()
+        if keys:
+            return GroqAdvisoryProvider(keys, model=groq_model())
+        return LocalEvidenceProvider()
+    return UnavailableProvider()
+
+
 class AIService:
     def __init__(self, repo: Repository, provider: AdvisoryProvider | None = None) -> None:
         self.repo = repo
-        self.provider = provider or (
-            LocalEvidenceProvider()
-            if os.environ.get("GRIDFORGE_AI_PROVIDER", "local") == "local"
-            else UnavailableProvider()
-        )
+        self.provider = provider or _default_provider()
         self.busy = Lock()
         knowledge_dsn = os.environ.get("GRIDFORGE_AI_KNOWLEDGE_DSN")
         self.central_knowledge = PgVectorKnowledge(knowledge_dsn) if knowledge_dsn else None

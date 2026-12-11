@@ -112,7 +112,7 @@ export function Security({ desktop }: { desktop: boolean }) {
                   required
                   type="password"
                   autoComplete="new-password"
-                  minLength={12}
+                  minLength={8}
                   maxLength={128}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}

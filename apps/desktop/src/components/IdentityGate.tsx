@@ -1,17 +1,21 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { IdentityStatus } from '@gridforge/api-client';
+import { Eye, EyeOff, PlayCircle, ShieldCheck, Zap } from 'lucide-react';
 import { runtimeBridge } from '../lib/runtime';
 
 export function IdentityGate({
   desktop,
+  onOpenMentorReview,
   children,
 }: {
   desktop: boolean;
+  onOpenMentorReview?: () => void;
   children: ReactNode;
 }) {
   const [identity, setIdentity] = useState<IdentityStatus | null>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -39,19 +43,41 @@ export function IdentityGate({
   if (!identity?.authenticated)
     return (
       <main className="identityGate">
-        <section className="surface">
-          <span className="eyebrow">GRIDFORGE AI · SIMULATION</span>
-          <h1>
-            {identity?.setup_required
-              ? 'Create your local administrator'
-              : 'Sign in to this facility'}
-          </h1>
-          <p>
-            Accounts apply to this edge installation. No physical equipment can
-            be controlled.
-          </p>
+        <section className="surface identityCard">
+          <div className="identityBrandRow">
+            <div className="identityBrand">
+              <span className="identityBrandMark" aria-hidden="true">
+                <Zap size={18} />
+              </span>
+              <div>
+                <strong>
+                  GRIDFORGE <b>AI</b>
+                </strong>
+                <small>DESKTOP / EDGE CONTROL PLANE</small>
+              </div>
+            </div>
+            <span className="demoLivePill">
+              <span className="livePulseDot" />
+              LIVE DEMO
+            </span>
+          </div>
+
+          <div className="identityHeading">
+            <h1>
+              {identity?.setup_required
+                ? 'Create local administrator'
+                : 'Sign in to facility runtime'}
+            </h1>
+            <p>
+              Industrial energy intelligence &amp; constrained optimization
+              plane. Safety boundaries remain enforced at the edge.
+            </p>
+          </div>
+
           {!identity ? (
-            <p role="status">Waiting for the local runtime…</p>
+            <p role="status" className="identityStatus">
+              Connecting to local edge runtime…
+            </p>
           ) : (
             <form
               onSubmit={async (event) => {
@@ -62,7 +88,7 @@ export function IdentityGate({
                   setIdentity(
                     await runtimeBridge.signIn(
                       identity.setup_required,
-                      username,
+                      username.trim(),
                       password,
                     ),
                   );
@@ -77,24 +103,36 @@ export function IdentityGate({
               }}
             >
               <label>
-                Username
+                <span>Username</span>
                 <input
                   required
                   minLength={3}
                   maxLength={50}
                   pattern="[a-zA-Z0-9_.-]+"
+                  placeholder="e.g. ProjectMemo"
                   autoComplete="username"
                   value={username}
                   onChange={(event) => setUsername(event.target.value)}
                 />
               </label>
               <label>
-                Password
+                <span className="passwordLabelRow">
+                  <span>Password</span>
+                  <button
+                    type="button"
+                    className="passwordToggleBtn"
+                    onClick={() => setShowPassword((value) => !value)}
+                  >
+                    {showPassword ? <EyeOff size={13} /> : <Eye size={13} />}
+                    {showPassword ? 'Hide' : 'Show'}
+                  </button>
+                </span>
                 <input
                   required
-                  type="password"
-                  minLength={12}
+                  type={showPassword ? 'text' : 'password'}
+                  minLength={8}
                   maxLength={128}
+                  placeholder="Enter your account password"
                   autoComplete={
                     identity.setup_required
                       ? 'new-password'
@@ -104,16 +142,37 @@ export function IdentityGate({
                   onChange={(event) => setPassword(event.target.value)}
                 />
               </label>
-              <button disabled={busy}>
+              <button className="identitySubmitBtn" disabled={busy}>
                 {busy
-                  ? 'Checking…'
+                  ? 'Authenticating…'
                   : identity.setup_required
                     ? 'Create administrator'
-                    : 'Sign in'}
+                    : 'Enter Control Plane'}
               </button>
             </form>
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && (
+            <p role="alert" className="identityAlert">
+              {error}
+            </p>
+          )}
+
+          <div className="identityFooter">
+            <span className="identityTrust">
+              <ShieldCheck size={14} /> Simulation rehearsal · No physical OT
+              actuation
+            </span>
+            {onOpenMentorReview && (
+              <button
+                type="button"
+                className="mentorReviewBtn"
+                onClick={onOpenMentorReview}
+              >
+                <PlayCircle size={15} />
+                Mentor Review
+              </button>
+            )}
+          </div>
         </section>
       </main>
     );
