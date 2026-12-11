@@ -25,7 +25,7 @@ dev = [
 package = false
 
 [tool.ruff]
-extend-exclude = [".tooling", "packaging", "apps/desktop/src-tauri/target"]
+extend-exclude = [".tooling", "packaging", "apps/desktop/src-tauri/target", "deploy-web"]
 target-version = "py312"
 line-length = 100
 

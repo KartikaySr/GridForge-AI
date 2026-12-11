@@ -18,3 +18,4 @@ apps/desktop/src-tauri/Cargo.lock
 packaging/
 
 .local/
+deploy-web/
