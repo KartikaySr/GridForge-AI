@@ -1,16 +1,10 @@
 import { Tabs } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Text, type ColorValue } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider, useSession } from '../session';
 import { ThemeProvider, useTheme } from '../theme';
+import { NavIcon } from '../components/Icons';
 import SignIn from '../components/SignIn';
-
-function TabGlyph({ symbol, color }: { symbol: string; color: ColorValue }) {
-  return (
-    <Text style={{ color, fontSize: 16, fontWeight: '700' }}>{symbol}</Text>
-  );
-}
 
 function Navigation() {
   const { session } = useSession();
@@ -23,52 +17,78 @@ function Navigation() {
       ) : (
         <Tabs
           screenOptions={{
-            headerStyle: { backgroundColor: colors.headerBg },
+            headerStyle: {
+              backgroundColor: colors.headerBg,
+              shadowColor: 'transparent',
+              elevation: 0,
+            },
             headerTintColor: colors.headerText,
-            headerTitleStyle: { fontWeight: '700' },
+            headerTitleStyle: {
+              fontWeight: '800',
+              fontSize: 17,
+              letterSpacing: -0.2,
+            },
             tabBarStyle: {
               backgroundColor: colors.tabBg,
-              borderTopColor: colors.border,
+              borderTopColor: colors.tabBorder,
               borderTopWidth: 1,
+              height: 64,
+              paddingBottom: 8,
+              paddingTop: 6,
+            },
+            tabBarLabelStyle: {
+              fontSize: 11,
+              fontWeight: '700',
+              letterSpacing: 0.2,
             },
             tabBarActiveTintColor:
-              colors.mode === 'dark' ? colors.good : colors.primary,
+              colors.mode === 'dark' ? colors.primaryBright : colors.primary,
             tabBarInactiveTintColor: colors.textMuted,
           }}
         >
           <Tabs.Screen
             name="index"
             options={{
-              title: 'Facilities',
-              tabBarIcon: ({ color }) => <TabGlyph symbol="◫" color={color} />,
+              title: 'Sites',
+              tabBarIcon: ({ color, focused }) => (
+                <NavIcon kind="sites" color={color} active={focused} />
+              ),
             }}
           />
           <Tabs.Screen
             name="assets"
             options={{
               title: 'Assets',
-              tabBarIcon: ({ color }) => <TabGlyph symbol="⚙" color={color} />,
+              tabBarIcon: ({ color, focused }) => (
+                <NavIcon kind="assets" color={color} active={focused} />
+              ),
             }}
           />
           <Tabs.Screen
             name="alerts"
             options={{
               title: 'Risk',
-              tabBarIcon: ({ color }) => <TabGlyph symbol="⚡" color={color} />,
+              tabBarIcon: ({ color, focused }) => (
+                <NavIcon kind="risk" color={color} active={focused} />
+              ),
             }}
           />
           <Tabs.Screen
             name="reports"
             options={{
               title: 'Reports',
-              tabBarIcon: ({ color }) => <TabGlyph symbol="✎" color={color} />,
+              tabBarIcon: ({ color, focused }) => (
+                <NavIcon kind="reports" color={color} active={focused} />
+              ),
             }}
           />
           <Tabs.Screen
             name="account"
             options={{
               title: 'Account',
-              tabBarIcon: ({ color }) => <TabGlyph symbol="◉" color={color} />,
+              tabBarIcon: ({ color, focused }) => (
+                <NavIcon kind="account" color={color} active={focused} />
+              ),
             }}
           />
         </Tabs>

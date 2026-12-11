@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import type { MobileSession, Portfolio } from '@gridforge/api-client';
 import { ApiError, client, storageOwner } from './api';
@@ -30,7 +30,7 @@ function useSessionState() {
     setSession(null);
     setPortfolio(null);
     setEdge('');
-    await SecureStore.deleteItemAsync(key);
+    if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(key);
   }
   async function run(action: () => Promise<void>) {
     pending.current++;
@@ -71,7 +71,8 @@ function useSessionState() {
   }
   useEffect(() => {
     void run(async () => {
-      const stored = await SecureStore.getItemAsync(key);
+      const stored =
+        Platform.OS === 'web' ? null : await SecureStore.getItemAsync(key);
       if (!stored) return;
       const saved = JSON.parse(stored) as {
         owner: string;
@@ -107,11 +108,16 @@ function useSessionState() {
   }, [session]);
   async function login(username: string, password: string) {
     const next = await client().login(username, password);
-    await SecureStore.setItemAsync(
-      key,
-      JSON.stringify({ owner: storageOwner(next.identity.id), session: next }),
-      { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY },
-    );
+    if (Platform.OS !== 'web') {
+      await SecureStore.setItemAsync(
+        key,
+        JSON.stringify({
+          owner: storageOwner(next.identity.id),
+          session: next,
+        }),
+        { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY },
+      );
+    }
     epoch.current++;
     setSession(next);
     await refresh(next);

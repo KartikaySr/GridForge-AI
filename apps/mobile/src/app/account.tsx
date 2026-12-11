@@ -9,18 +9,21 @@ import {
   Card,
   KeyValueRow,
   Page,
+  ProgressBar,
+  SectionTitle,
   SegmentedControl,
 } from '../components/ui';
 
-function remainingLabel(expiresAt?: string): string {
-  if (!expiresAt) return 'Unknown';
-  const diff = Math.max(
-    0,
-    Math.floor((Date.parse(expiresAt) - Date.now()) / 1000),
-  );
-  const mins = Math.floor(diff / 60);
-  const secs = diff % 60;
-  return `${mins}m ${String(secs).padStart(2, '0')}s remaining`;
+function sessionSecondsLeft(expiresAt?: string): number {
+  if (!expiresAt) return 0;
+  return Math.max(0, Math.floor((Date.parse(expiresAt) - Date.now()) / 1000));
+}
+
+function initialsOf(username?: string): string {
+  if (!username) return 'GF';
+  const parts = username.split(/[._-]/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0]![0]}${parts[1]![0]}`.toUpperCase();
+  return username.slice(0, 2).toUpperCase();
 }
 
 export default function Account() {
@@ -33,35 +36,89 @@ export default function Account() {
     return () => clearInterval(id);
   }, []);
 
+  const leftSec = sessionSecondsLeft(session?.identity.expires_at);
+  const mins = Math.floor(leftSec / 60);
+  const secs = leftSec % 60;
+  const ratio = Math.min(1, leftSec / 3600);
+
   return (
     <Page
       title="Account & Settings"
-      subtitle="Active session credentials, facility scope, and adjustable display preferences."
+      subtitle="Signed-in credentials, session security, and adjustable display controls."
     >
-      <Card accent="good">
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}
-        >
-          <Text
+      <Card elevated accent="good">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <View
             style={{
-              color: colors.text,
-              fontSize: metrics.bodySize + 1,
-              fontWeight: '700',
+              width: 54,
+              height: 54,
+              borderRadius: 27,
+              backgroundColor: colors.primarySoft,
+              borderWidth: 1.5,
+              borderColor: colors.primaryBright,
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
-            Active Credentials &amp; Session
-          </Text>
-          <Badge label="AUTHENTICATED" tone="good" />
+            <Text
+              style={{
+                color: colors.primaryBright,
+                fontSize: 20,
+                fontWeight: '800',
+              }}
+            >
+              {initialsOf(session?.identity.username)}
+            </Text>
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text
+              selectable
+              style={{
+                color: colors.text,
+                fontSize: metrics.sectionSize + 2,
+                fontWeight: '800',
+              }}
+            >
+              {session?.identity.username ?? 'Signed out'}
+            </Text>
+            <Badge label="BEARER SESSION · ACTIVE" tone="good" pulse />
+          </View>
         </View>
+
+        <View style={{ gap: 6, marginTop: 4 }}>
+          <View
+            style={{ flexDirection: 'row', justifyContent: 'space-between' }}
+          >
+            <Text
+              style={{ color: colors.textMuted, fontSize: metrics.smallSize }}
+            >
+              Session time remaining
+            </Text>
+            <Text
+              style={{
+                color: leftSec < 300 ? colors.warn : colors.good,
+                fontSize: metrics.smallSize,
+                fontWeight: '700',
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {mins}m {String(secs).padStart(2, '0')}s
+            </Text>
+          </View>
+          <ProgressBar
+            ratio={ratio}
+            color={leftSec < 300 ? colors.warn : colors.good}
+          />
+        </View>
+      </Card>
+
+      <SectionTitle title="Credentials & Scope" />
+      <Card>
         <KeyValueRow
           label="Username"
-          value={session?.identity.username ?? 'Not signed in'}
+          value={session?.identity.username ?? '—'}
         />
-        <KeyValueRow label="Account ID" value={session?.identity.id ?? '—'} />
+        <KeyValueRow label="Account UUID" value={session?.identity.id ?? '—'} />
         <KeyValueRow
           label="Permission scope"
           value={`${session?.identity.permission ?? 'portfolio.read'} · mobile.reports`}
@@ -70,42 +127,45 @@ export default function Account() {
           label="Portal origin"
           value={currentOrigin() || 'Not configured'}
         />
-        <KeyValueRow label="Active edge ID" value={edge || 'None selected'} />
+        <KeyValueRow label="Active edge" value={edge || 'None selected'} />
         <KeyValueRow
-          label="Session expires"
-          value={remainingLabel(session?.identity.expires_at)}
-        />
-        <KeyValueRow
-          label="Bearer token"
-          value="Stored encrypted in OS SecureStore (redacted)"
+          label="Token storage"
+          value="OS SecureStore (encrypted)"
           selectable={false}
+          last
         />
       </Card>
 
+      <SectionTitle title="Appearance & Adjustable UI" />
       <Card>
         <Text
           style={{
-            color: colors.text,
-            fontSize: metrics.bodySize + 1,
+            color: colors.textSecondary,
+            fontSize: metrics.smallSize,
             fontWeight: '700',
           }}
         >
-          Appearance &amp; Adjustable UI
-        </Text>
-        <Text style={{ color: colors.textMuted, fontSize: metrics.smallSize }}>
-          Theme mode (saved on device)
+          Theme mode
         </Text>
         <SegmentedControl
           options={[
-            { value: 'dark', label: 'Dark' },
-            { value: 'light', label: 'Light' },
+            { value: 'dark', label: 'Dark Obsidian' },
+            { value: 'light', label: 'Light Ceramic' },
             { value: 'system', label: 'System' },
           ]}
           value={mode}
           onChange={setMode}
         />
-        <Text style={{ color: colors.textMuted, fontSize: metrics.smallSize }}>
-          Text &amp; layout density
+
+        <Text
+          style={{
+            color: colors.textSecondary,
+            fontSize: metrics.smallSize,
+            fontWeight: '700',
+            marginTop: 4,
+          }}
+        >
+          Layout &amp; text scale
         </Text>
         <SegmentedControl
           options={[
@@ -118,7 +178,7 @@ export default function Account() {
         />
       </Card>
 
-      <Card accent="warn">
+      <Card accent="bad">
         <Text
           style={{
             color: colors.textMuted,
@@ -126,10 +186,8 @@ export default function Account() {
             lineHeight: metrics.lineHeight - 2,
           }}
         >
-          Sign-out confirms server-side token revocation and clears visible
-          protected state. Pending offline reports remain isolated to this
-          account and server origin on this device. No dispatch approval
-          authority exists on mobile.
+          Sign-out revokes the server bearer session and clears protected views.
+          Offline queued reports stay isolated to your account on this device.
         </Text>
         <Button
           title="Sign out & revoke session"
