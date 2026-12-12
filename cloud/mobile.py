@@ -19,7 +19,7 @@ from services.portal.service import PortalService
 from services.sync.contracts import Stream
 
 
-def mobile_router(dsn: str) -> APIRouter:
+def mobile_router(dsn: str, *, loginless: bool = False) -> APIRouter:
     router = APIRouter(prefix="/api/v1/mobile")
     service = PortalService(dsn, client="mobile")
 
@@ -28,7 +28,10 @@ def mobile_router(dsn: str) -> APIRouter:
         return value[7:] if value.startswith("Bearer ") else None
 
     def identity(request: Request) -> PortalIdentity:
-        return service.identity(token(request))
+        raw = token(request)
+        if not raw and loginless:
+            return service.default_identity()
+        return service.identity(raw)
 
     @router.post("/login", response_model=MobileSession)
     def login(write: PortalLogin) -> MobileSession:

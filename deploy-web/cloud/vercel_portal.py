@@ -23,4 +23,5 @@ app = create_portal_app(
     _resolve_origin(),
     secure=True,
     migrate=False,
+    loginless=True,
 )

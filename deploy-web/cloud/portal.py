@@ -28,7 +28,12 @@ COOKIE = "gridforge_portal_session"
 
 
 def create_portal_app(
-    dsn: str, origin: str, *, secure: bool = True, migrate: bool = True
+    dsn: str,
+    origin: str,
+    *,
+    secure: bool = True,
+    migrate: bool = True,
+    loginless: bool = False,
 ) -> FastAPI:
     parsed = urlsplit(origin)
     if parsed.path or parsed.query or parsed.fragment or parsed.username or not parsed.hostname:
@@ -55,11 +60,16 @@ def create_portal_app(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         native = request.url.path.startswith("/api/v1/mobile/")
-        if (native and request.headers.get("origin")) or (
+        allowed_origins = {origin}
+        if loginless and request.headers.get("host"):
+            scheme = "https" if secure else "http"
+            allowed_origins.add(f"{scheme}://{request.headers['host']}")
+        req_origin = request.headers.get("origin")
+        if (native and req_origin) or (
             not native
             and (
-                (request.headers.get("origin") and request.headers["origin"] != origin)
-                or (request.method == "POST" and request.headers.get("origin") != origin)
+                (req_origin and req_origin not in allowed_origins)
+                or (request.method == "POST" and req_origin not in allowed_origins)
             )
         ):
             return JSONResponse(status_code=403, content={"code": "ORIGIN_DENIED"})
@@ -117,13 +127,25 @@ def create_portal_app(
         )
         return {"signed_out": True}
 
+    def resolve_identity(request: Request) -> PortalIdentity:
+        cookie = request.cookies.get(COOKIE)
+        if cookie:
+            try:
+                return service.identity(cookie)
+            except PortalDenied:
+                if not loginless:
+                    raise
+        if loginless:
+            return service.default_identity()
+        return service.identity(cookie)
+
     @app.get("/api/v1/me", response_model=PortalIdentity)
     def me(request: Request) -> PortalIdentity:
-        return service.identity(request.cookies.get(COOKIE))
+        return resolve_identity(request)
 
     @app.get("/api/v1/portfolio", response_model=Portfolio)
     def portfolio(request: Request) -> Portfolio:
-        return service.portfolio(service.identity(request.cookies.get(COOKIE)))
+        return service.portfolio(resolve_identity(request))
 
     @app.get("/api/v1/facilities/{edge_id}/events", response_model=PortalHistory)
     def events(
@@ -132,15 +154,13 @@ def create_portal_app(
         stream: Stream = "telemetry",
         before: int = Query(default=9223372036854775807, ge=1, le=9223372036854775807),
     ) -> PortalHistory:
-        return service.history(
-            service.identity(request.cookies.get(COOKIE)), edge_id, stream, before
-        )
+        return service.history(resolve_identity(request), edge_id, stream, before)
 
     @app.get("/api/v1/facilities/{edge_id}/reports", response_model=FieldReportHistory)
     def reports(request: Request, edge_id: UUID) -> FieldReportHistory:
-        return report_history(dsn, service.identity(request.cookies.get(COOKIE)), edge_id)
+        return report_history(dsn, resolve_identity(request), edge_id)
 
-    app.include_router(mobile_router(dsn))
+    app.include_router(mobile_router(dsn, loginless=loginless))
     return app
 
 

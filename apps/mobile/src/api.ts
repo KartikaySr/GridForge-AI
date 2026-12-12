@@ -8,7 +8,8 @@ import type {
   FieldReportWrite,
 } from '@gridforge/api-client';
 
-const defaultConfigured = process.env.EXPO_PUBLIC_API_ORIGIN ?? '';
+const defaultConfigured =
+  process.env.EXPO_PUBLIC_API_ORIGIN || 'http://127.0.0.1:8082';
 let activeOverride = '';
 
 export function currentOrigin(): string {

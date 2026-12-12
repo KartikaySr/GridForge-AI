@@ -126,6 +126,20 @@ class PortalService:
             raise PortalDenied("AUTH_REQUIRED")
         return PortalIdentity(id=row[0], username=row[1], expires_at=row[2])
 
+    def default_identity(self) -> PortalIdentity:
+        with psycopg.connect(self.dsn) as conn:
+            row = conn.execute(
+                "SELECT id,username FROM portal_users WHERE enabled "
+                "ORDER BY (lower(username)='projectmemo') DESC, username ASC LIMIT 1"
+            ).fetchone()
+        if not row:
+            raise PortalDenied("AUTH_REQUIRED")
+        return PortalIdentity(
+            id=row[0],
+            username=row[1],
+            expires_at=datetime.now(UTC) + timedelta(hours=24),
+        )
+
     def logout(self, token: str | None) -> None:
         with psycopg.connect(self.dsn) as conn:
             conn.execute(

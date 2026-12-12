@@ -230,6 +230,7 @@ def assemble() -> None:
         "    _resolve_origin(),\n"
         "    secure=True,\n"
         "    migrate=False,\n"
+        "    loginless=True,\n"
         ")\n",
         encoding="utf-8",
     )

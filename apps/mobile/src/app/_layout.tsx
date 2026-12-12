@@ -1,21 +1,16 @@
 import { Tabs } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { SessionProvider, useSession } from '../session';
+import { SessionProvider } from '../session';
 import { ThemeProvider, useTheme } from '../theme';
 import { NavIcon } from '../components/Icons';
-import SignIn from '../components/SignIn';
 
 function Navigation() {
-  const { session } = useSession();
   const { colors } = useTheme();
   return (
     <>
       <StatusBar style={colors.mode === 'dark' ? 'light' : 'dark'} />
-      {!session ? (
-        <SignIn />
-      ) : (
-        <Tabs
+      <Tabs
           screenOptions={{
             headerStyle: {
               backgroundColor: colors.headerBg,
@@ -92,7 +87,6 @@ function Navigation() {
             }}
           />
         </Tabs>
-      )}
     </>
   );
 }

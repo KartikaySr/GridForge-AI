@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { currentOrigin } from '../api';
 import { useSession } from '../session';
 import { useTheme } from '../theme';
@@ -27,9 +27,11 @@ function initialsOf(username?: string): string {
 }
 
 export default function Account() {
-  const { session, edge, run, logout, busy } = useSession();
+  const { session, edge, run, logout, updateOrigin, busy } = useSession();
   const { colors, metrics, mode, setMode, density, setDensity } = useTheme();
   const [, setTick] = useState(0);
+  const [originDraft, setOriginDraft] = useState(() => currentOrigin());
+  const [originMessage, setOriginMessage] = useState('');
 
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 1000);
@@ -178,7 +180,8 @@ export default function Account() {
         />
       </Card>
 
-      <Card accent="bad">
+      <SectionTitle title="Portal Server Connection" />
+      <Card accent="good">
         <Text
           style={{
             color: colors.textMuted,
@@ -186,12 +189,45 @@ export default function Account() {
             lineHeight: metrics.lineHeight - 2,
           }}
         >
-          Sign-out revokes the server bearer session and clears protected views.
-          Offline queued reports stay isolated to your account on this device.
+          Login-less auto-sync is active. Paste your Vercel HTTPS URL (or use
+          http://127.0.0.1:8082 over USB) to sync live Supabase data.
         </Text>
+        <TextInput
+          style={{
+            backgroundColor: colors.inputBg,
+            color: colors.text,
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+            borderRadius: metrics.radius - 4,
+            borderColor: colors.inputBorder,
+            borderWidth: 1,
+            fontSize: metrics.bodySize,
+          }}
+          value={originDraft}
+          onChangeText={setOriginDraft}
+          autoCapitalize="none"
+          autoCorrect={false}
+          placeholder="https://your-app.vercel.app"
+          placeholderTextColor={colors.textMuted}
+        />
+        {originMessage ? (
+          <Text style={{ color: colors.good, fontSize: metrics.smallSize }}>
+            {originMessage}
+          </Text>
+        ) : null}
         <Button
-          title="Sign out & revoke session"
-          variant="danger"
+          title={busy ? 'Connecting…' : 'Save server & sync now'}
+          disabled={busy}
+          onPress={() =>
+            void run(async () => {
+              await updateOrigin(originDraft);
+              setOriginMessage(`Connected to ${currentOrigin()}`);
+            })
+          }
+        />
+        <Button
+          title="Refresh session token"
+          variant="secondary"
           disabled={busy}
           onPress={() => void run(logout)}
         />
